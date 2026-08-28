@@ -17,6 +17,10 @@ env/
 cookies/
 downloads/
 
+# Voice (Kokoro) — big model files and generated audio, never commit these
+voice_models/
+voice_cache/
+
 # IDE
 .vscode/
 .idea/

@@ -21,6 +21,12 @@ const researchToggle = document.getElementById("research-toggle");
 const statusDot = document.getElementById("status-dot");
 const statusText = document.getElementById("status-text");
 
+// Voice elements. These exist in the HTML but stay hidden until
+// /voice/status confirms Kokoro is actually installed and loaded.
+const voiceToggleWrap = document.getElementById("voice-toggle-wrap");
+const voiceToggle = document.getElementById("voice-toggle");
+const voicePicker = document.getElementById("voice-picker");
+
 // --- Connection status -------------------------------------------------
 
 async function checkStatus() {
@@ -47,6 +53,130 @@ async function checkStatus() {
 function setStatus(state, label) {
   statusDot.className = "dot dot--" + state; // dot--online | dot--offline | dot--pending
   statusText.textContent = label;
+}
+
+// --- Voice (Kokoro TTS) ------------------------------------------------
+//
+// Self-contained on purpose. If the server says voice is unavailable,
+// voiceAvailable stays false and every function below quietly does
+// nothing — the rest of the chat behaves exactly as it did before.
+
+let voiceAvailable = false;
+let currentAudio = null; // only one thing speaks at a time
+
+async function checkVoice() {
+  try {
+    const res = await fetch("/voice/status");
+    const data = await res.json();
+
+    if (!data.available) {
+      console.log("[voice] off:", data.reason);
+      return; // controls stay hidden
+    }
+
+    voiceAvailable = true;
+
+    // fill the voice picker
+    (data.voices || []).forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      voicePicker.appendChild(option);
+    });
+
+    // remember what the user picked last time
+    const savedVoice = localStorage.getItem("voice_name");
+    voicePicker.value = savedVoice || data.default_voice || "af_heart";
+    voiceToggle.checked = localStorage.getItem("voice_on") === "yes";
+
+    voiceToggleWrap.hidden = false;
+    voicePicker.hidden = false;
+  } catch (err) {
+    console.log("[voice] status check failed:", err.message);
+  }
+}
+
+function stopSpeaking() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  document.querySelectorAll(".speak-btn").forEach((btn) => {
+    btn.classList.remove("speak-btn--playing", "speak-btn--loading");
+    btn.textContent = "🔊";
+  });
+}
+
+async function speak(text, btn) {
+  if (!voiceAvailable || !text) return;
+
+  stopSpeaking(); // never let two replies talk over each other
+
+  if (btn) {
+    btn.classList.add("speak-btn--loading");
+    btn.textContent = "…";
+  }
+
+  try {
+    const res = await fetch("/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, voice: voicePicker.value }),
+    });
+
+    if (!res.ok) {
+      // the server sends JSON on failure, not audio
+      const problem = await res.json().catch(() => ({ error: "voice failed" }));
+      console.log("[voice] " + problem.error);
+      stopSpeaking();
+      return;
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+
+    currentAudio = new Audio(url);
+
+    if (btn) {
+      btn.classList.remove("speak-btn--loading");
+      btn.classList.add("speak-btn--playing");
+      btn.textContent = "⏹";
+    }
+
+    currentAudio.onended = () => {
+      URL.revokeObjectURL(url); // let the browser free the memory
+      stopSpeaking();
+      // mic.js waits for this before listening again, so the microphone
+      // never picks up the assistant's own voice.
+      document.dispatchEvent(new CustomEvent("assistant-done-speaking"));
+    };
+
+    await currentAudio.play();
+  } catch (err) {
+    console.log("[voice] could not play:", err.message);
+    stopSpeaking();
+  }
+}
+
+function addSpeakButton(row, text) {
+  if (!voiceAvailable) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "speak-btn";
+  btn.title = "Read this out loud";
+  btn.textContent = "🔊";
+
+  btn.addEventListener("click", () => {
+    // clicking a playing button stops it instead of restarting
+    if (btn.classList.contains("speak-btn--playing")) {
+      stopSpeaking();
+    } else {
+      speak(text, btn);
+    }
+  });
+
+  row.appendChild(btn);
 }
 
 // --- Rendering messages --------------------------------------------------
@@ -158,6 +288,13 @@ function addMessage(text, role) {
 
   row.appendChild(label);
   row.appendChild(bubble);
+
+  // A replay button on every assistant reply, so you can hear any answer
+  // again later even with auto-speak switched off.
+  if (role === "assistant") {
+    addSpeakButton(row, displayText);
+  }
+
   chatWindow.appendChild(row);
   chatWindow.scrollTop = chatWindow.scrollHeight;
 
@@ -217,7 +354,18 @@ async function sendMessage(message) {
     if (data.error) {
       addMessage(data.error, "error");
     } else {
-      addMessage(data.reply, "assistant");
+      const row = addMessage(data.reply, "assistant");
+
+      // Auto-speak only when the toggle is on. Wrapped so a voice
+      // failure can never stop the reply from being shown.
+      if (voiceAvailable && voiceToggle.checked) {
+        const btn = row.querySelector(".speak-btn");
+        speak(data.reply, btn);
+      } else {
+        // Nothing is going to be spoken, so hands-free mode can listen
+        // again straight away.
+        document.dispatchEvent(new CustomEvent("assistant-done-speaking"));
+      }
     }
   } catch (err) {
     removeThinkingIndicator();
@@ -238,8 +386,24 @@ form.addEventListener("submit", (e) => {
   sendMessage(message);
 });
 
+// Remember the voice settings between page reloads.
+if (voiceToggle) {
+  voiceToggle.addEventListener("change", () => {
+    localStorage.setItem("voice_on", voiceToggle.checked ? "yes" : "no");
+    if (!voiceToggle.checked) stopSpeaking();
+  });
+}
+
+if (voicePicker) {
+  voicePicker.addEventListener("change", () => {
+    localStorage.setItem("voice_name", voicePicker.value);
+    stopSpeaking(); // old audio was the previous voice
+  });
+}
+
 resetBtn.addEventListener("click", async () => {
   resetBtn.disabled = true;
+  stopSpeaking();
   await fetch("/reset", { method: "POST" });
   chatWindow.innerHTML = "";
   chatWindow.appendChild(emptyState || makeEmptyState());
@@ -259,5 +423,10 @@ function makeEmptyState() {
 
 // --- Init ------------------------------------------------------------
 
-checkStatus();
+// These run one after the other, NOT at the same time. The server uses
+// threaded=False (Playwright needs that), so it handles one connection
+// at a time — firing both fetches together makes the second one fail
+// with ERR_CONNECTION_RESET.
+checkStatus().then(checkVoice);
+
 input.focus();

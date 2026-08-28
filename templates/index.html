@@ -39,6 +39,29 @@
           <input type="checkbox" id="research-toggle" />
           research mode
         </label>
+
+        <!-- Voice controls. Both start hidden and are only revealed if
+             /voice/status says Kokoro is actually available, so a missing
+             install just looks like the old UI. -->
+        <label class="research-toggle mono voice-controls" id="voice-toggle-wrap" hidden>
+          <input type="checkbox" id="voice-toggle" />
+          voice
+        </label>
+        <select id="voice-picker" class="voice-picker mono" title="Pick a voice" hidden></select>
+
+        <!-- Speech to text. Hidden unless the browser supports it
+             (Chrome and Edge do, Firefox does not). -->
+        <label class="research-toggle mono voice-controls" id="hands-free-wrap" hidden>
+          <input type="checkbox" id="hands-free-toggle" />
+          hands-free
+        </label>
+        <select id="mic-lang" class="voice-picker mono" title="Language you speak" hidden>
+          <option value="en-IN">en-IN</option>
+          <option value="en-US">en-US</option>
+          <option value="en-GB">en-GB</option>
+          <option value="hi-IN">hi-IN</option>
+        </select>
+
         <button id="reset-btn" class="btn-ghost" title="Clear conversation">reset</button>
       </div>
     </header>
@@ -64,6 +87,7 @@
         placeholder="Message your assistant…"
         autocomplete="off"
       />
+      <button type="button" id="mic-btn" class="mic-btn" title="Speak your message" hidden>🎤</button>
       <button type="submit" class="btn-primary">Send</button>
     </form>
 
@@ -72,5 +96,7 @@
   </div>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <!-- must come after app.js: mic.js calls sendMessage() from it -->
+  <script src="{{ url_for('static', filename='mic.js') }}"></script>
 </body>
 </html>

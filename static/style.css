@@ -479,3 +479,114 @@ input:focus-visible {
     max-width: 88%;
   }
 }
+/* ---------- voice (Kokoro TTS) ----------
+   Added as a separate block on purpose — nothing above this line was
+   changed, so removing this block removes the feature's styling
+   without touching the original design. */
+
+.voice-picker {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  max-width: 110px;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.voice-picker:hover {
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+
+.voice-picker:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+/* the little speaker under each assistant reply */
+.speak-btn {
+  align-self: flex-start;
+  margin-top: 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.speak-btn:hover {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--panel-alt);
+}
+
+.speak-btn--loading {
+  opacity: 1;
+  color: var(--text-muted);
+  animation: speak-pulse 1s ease-in-out infinite;
+}
+
+.speak-btn--playing {
+  opacity: 1;
+  border-color: var(--accent-2);
+  background: rgba(78, 205, 196, 0.1);
+}
+
+@keyframes speak-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 1; }
+}
+
+/* .research-toggle sets display:flex, which beats the browser's built-in
+   rule for the `hidden` attribute. Without this the voice controls would
+   show up even when Kokoro isn't available. */
+.voice-controls[hidden],
+.voice-picker[hidden] {
+  display: none !important;
+}
+
+/* ---------- microphone (speech to text) ----------
+   Again a separate block — delete it and only the mic styling goes. */
+
+.mic-btn {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.mic-btn:hover {
+  border-color: var(--accent-2);
+}
+
+/* red and pulsing while it is actually hearing you */
+.mic-btn--listening {
+  border-color: var(--danger);
+  background: rgba(255, 97, 97, 0.14);
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 97, 97, 0.45); }
+  50%      { box-shadow: 0 0 0 6px rgba(255, 97, 97, 0); }
+}
+
+/* same override problem as the voice controls: an author display rule
+   would beat the browser's built-in rule for the `hidden` attribute */
+.mic-btn[hidden],
+#mic-lang[hidden],
+#hands-free-wrap[hidden] {
+  display: none !important;
+}

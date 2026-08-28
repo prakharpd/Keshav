@@ -5,3 +5,5 @@ playwright-stealth
 arxiv
 semanticscholar
 biopython
+# Voice feature (optional - app runs fine without it)
+kokoro-onnx

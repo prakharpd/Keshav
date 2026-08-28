@@ -1,0 +1,200 @@
+// ============================================================
+// mini-openclaw — speech to text (the "ears")
+// ============================================================
+//
+// Separate file on purpose. Delete it and remove the <script> tag in
+// index.html and the app goes back to typing only — nothing else
+// depends on it.
+//
+// This uses the browser's built-in SpeechRecognition. That means:
+//   - nothing to install, no model download, no extra RAM
+//   - works in Chrome and Edge (Firefox has no recognition support)
+//   - needs http://localhost or https, which is what you already use
+//
+// It shares globals with app.js (input, form, sendMessage, speak,
+// voiceAvailable). This file must load AFTER app.js.
+// ============================================================
+
+const micBtn = document.getElementById("mic-btn");
+const handsFreeWrap = document.getElementById("hands-free-wrap");
+const handsFreeToggle = document.getElementById("hands-free-toggle");
+const micLang = document.getElementById("mic-lang");
+
+// Browsers disagree on the name, so check both.
+const SpeechRecognitionAPI =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let recognition = null;
+let listening = false;
+let stoppedOnPurpose = false; // tells us not to auto-restart
+
+// --- setup ------------------------------------------------------------
+
+function setupMic() {
+  if (!SpeechRecognitionAPI) {
+    console.log("[mic] this browser has no speech recognition — use Chrome or Edge");
+    return; // button stays hidden
+  }
+
+  recognition = new SpeechRecognitionAPI();
+  recognition.continuous = false;     // stop after one sentence
+  recognition.interimResults = true;  // show words as they are said
+  recognition.maxAlternatives = 1;
+  recognition.lang = localStorage.getItem("mic_lang") || "en-IN";
+
+  micLang.value = recognition.lang;
+  handsFreeToggle.checked = localStorage.getItem("hands_free") === "yes";
+
+  micBtn.hidden = false;
+  handsFreeWrap.hidden = false;
+  micLang.hidden = false;
+
+  wireRecognition();
+}
+
+function wireRecognition() {
+  recognition.onstart = () => {
+    listening = true;
+    micBtn.classList.add("mic-btn--listening");
+    micBtn.textContent = "⏺";
+    micBtn.title = "Listening — click to stop";
+    input.placeholder = "Listening…";
+  };
+
+  recognition.onresult = (event) => {
+    let finalText = "";
+    let interimText = "";
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const chunk = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        finalText += chunk;
+      } else {
+        interimText += chunk;
+      }
+    }
+
+    // show the words landing live in the message box
+    input.value = (finalText || interimText).trim();
+
+    if (finalText.trim()) {
+      stoppedOnPurpose = true; // we got what we wanted, don't restart yet
+      recognition.stop();
+      submitHeard(finalText.trim());
+    }
+  };
+
+  recognition.onerror = (event) => {
+    // "no-speech" just means silence — not worth shouting about
+    if (event.error !== "no-speech" && event.error !== "aborted") {
+      console.log("[mic] error:", event.error);
+    }
+    if (event.error === "not-allowed") {
+      addMessage(
+        "Microphone blocked. Allow mic access for this site in your browser, then try again.",
+        "error"
+      );
+      handsFreeToggle.checked = false;
+      localStorage.setItem("hands_free", "no");
+    }
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    micBtn.classList.remove("mic-btn--listening");
+    micBtn.textContent = "🎤";
+    micBtn.title = "Speak your message";
+    input.placeholder = "Message your assistant…";
+
+    // Hands-free: if it stopped because of silence (not because we sent
+    // something or the user clicked stop), start listening again.
+    if (handsFreeToggle.checked && !stoppedOnPurpose && !input.disabled) {
+      startListening();
+    }
+    stoppedOnPurpose = false;
+  };
+}
+
+// --- actions ----------------------------------------------------------
+
+function startListening() {
+  if (!recognition || listening) return;
+
+  // Never listen while the assistant is talking, or the microphone
+  // hears the assistant and answers itself in a loop.
+  if (currentAudio && !currentAudio.paused) return;
+
+  // Never listen while a reply is still being worked on.
+  if (input.disabled) return;
+
+  stoppedOnPurpose = false;
+  try {
+    recognition.start();
+  } catch (err) {
+    // start() throws if it is already running — harmless
+    console.log("[mic] could not start:", err.message);
+  }
+}
+
+function stopListening() {
+  if (!recognition || !listening) return;
+  stoppedOnPurpose = true;
+  recognition.stop();
+}
+
+function submitHeard(text) {
+  if (!text) return;
+  input.value = "";
+  sendMessage(text);
+}
+
+// --- wiring -----------------------------------------------------------
+
+if (micBtn) {
+  micBtn.addEventListener("click", () => {
+    if (listening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  });
+}
+
+if (handsFreeToggle) {
+  handsFreeToggle.addEventListener("change", () => {
+    localStorage.setItem("hands_free", handsFreeToggle.checked ? "yes" : "no");
+    if (handsFreeToggle.checked) {
+      startListening();
+    } else {
+      stopListening();
+    }
+  });
+}
+
+if (micLang) {
+  micLang.addEventListener("change", () => {
+    localStorage.setItem("mic_lang", micLang.value);
+    if (recognition) {
+      stopListening();
+      recognition.lang = micLang.value;
+    }
+  });
+}
+
+// This is what makes it feel like a conversation: once the assistant
+// has finished its turn, the microphone opens again by itself.
+document.addEventListener("assistant-done-speaking", () => {
+  if (handsFreeToggle && handsFreeToggle.checked) {
+    // small pause so the last word of the reply does not get heard
+    setTimeout(startListening, 400);
+  }
+});
+
+// Stop listening the moment the user starts typing instead.
+if (input) {
+  input.addEventListener("keydown", () => {
+    if (listening) stopListening();
+  });
+}
+
+setupMic();

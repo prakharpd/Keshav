@@ -1,10 +1,22 @@
 import os
 import json
 import requests
-from flask import Flask, request, jsonify, render_template, send_from_directory
+from flask import Flask, request, jsonify, render_template, send_from_directory, send_file
 
 from browser_tool import browser_action
 from research_tool import run_research
+
+# Voice (Kokoro TTS) is an OPTIONAL extra. If the package or its model
+# files are missing, this import fails, VOICE_ENABLED stays False, and
+# every other feature carries on exactly as before. The frontend asks
+# /voice/status and simply hides the speaker button when it's off.
+try:
+    import voice_tool
+    VOICE_ENABLED = True
+except Exception as _voice_err:  # noqa: F841
+    voice_tool = None
+    VOICE_ENABLED = False
+    print(f"[voice] disabled: {_voice_err}", flush=True)
 
 app = Flask(__name__)
 
@@ -339,10 +351,70 @@ def serve_download(filename):
     return send_from_directory("downloads", filename)
 
 
+# --- Voice routes (optional feature, safe to fail) -----------------
+
+@app.route("/voice/status")
+def voice_status():
+    """
+    The frontend calls this once on load. If it says available=false the
+    speaker button never appears, so a missing Kokoro install can't break
+    the page.
+    """
+    if not VOICE_ENABLED:
+        return jsonify(
+            {
+                "available": False,
+                "reason": "voice_tool.py could not be imported",
+                "voices": [],
+                "default_voice": None,
+            }
+        )
+    return jsonify(voice_tool.voice_status())
+
+
+@app.route("/speak", methods=["POST"])
+def speak():
+    """Turn a piece of text into a .wav file and send it back to the browser."""
+    if not VOICE_ENABLED:
+        return jsonify({"error": "Voice is not enabled on this server."}), 503
+
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Invalid request — expected JSON"}), 400
+
+    text = (data.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "Nothing to speak"}), 400
+
+    voice = data.get("voice") or voice_tool.DEFAULT_VOICE
+    try:
+        speed = float(data.get("speed", voice_tool.DEFAULT_SPEED))
+    except (TypeError, ValueError):
+        speed = voice_tool.DEFAULT_SPEED
+
+    try:
+        wav_path = voice_tool.speak_to_file(text, voice=voice, speed=speed)
+    except Exception as e:
+        print(f"[voice] speak failed: {type(e).__name__}: {e}", flush=True)
+        return jsonify({"error": str(e)}), 500
+
+    return send_file(wav_path, mimetype="audio/wav")
+
+
 @app.route("/reset", methods=["POST"])
 def reset():
     """Clear the conversation memory and start fresh."""
     conversation_history.clear()
+
+    # Cached audio belongs to the old conversation — drop it too, so the
+    # voice_cache folder doesn't grow forever. Wrapped in try/except so a
+    # voice problem can never stop a reset from working.
+    if VOICE_ENABLED:
+        try:
+            voice_tool.clear_cache()
+        except Exception as e:
+            print(f"[voice] cache clear failed: {e}", flush=True)
+
     return jsonify({"status": "ok"})
 
 
