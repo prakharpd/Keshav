@@ -1,0 +1,7 @@
+flask
+requests
+playwright
+playwright-stealth
+arxiv
+semanticscholar
+biopython
