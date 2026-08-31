@@ -590,3 +590,10 @@ input:focus-visible {
 #hands-free-wrap[hidden] {
   display: none !important;
 }
+
+/* mic button when the browser has no speech recognition — visible but
+   clearly inactive, so it can explain itself instead of just vanishing */
+.mic-btn--off {
+  opacity: 0.4;
+  border-style: dashed;
+}

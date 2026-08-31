@@ -331,6 +331,61 @@ class BrowserSession:
         text = self.page.inner_text("body")
         return text[:PAGE_TEXT_LIMIT]  # keep it short; we don't want to flood the model
 
+    def list_links(self, limit=60):
+        """
+        Every visible link on the page WITH its real URL.
+
+        snapshot() shows link text but hides the URL, so the model had no
+        way to quote a real link - and a model with no real link tends to
+        invent one that looks right and 404s. This is the fix for that.
+
+        Unlike get_links() (used by research mode) this keeps links to the
+        current site and resolves relative ones like "/dp/B0..." , which is
+        exactly how shop product links are written.
+        """
+        elements = self.page.query_selector_all("a")
+        seen = {}  # url -> best text seen for it
+
+        for el in elements:
+            try:
+                if not el.is_visible():
+                    continue
+            except Exception:
+                continue
+
+            href = el.get_attribute("href")
+            text = (el.inner_text() or "").strip().replace("\n", " ")
+            if not href or not text:
+                continue
+
+            href = _clean_href(href, self.page.url)
+            if not href:
+                continue
+
+            # Several links can point at the same product ("See options",
+            # "(36.1K)", the title). Keep whichever has the longest text,
+            # since that is nearly always the real product name.
+            if href in seen:
+                if len(text) > len(seen[href]):
+                    seen[href] = text
+                continue
+
+            seen[href] = text
+            if len(seen) >= limit:
+                break
+
+        lines = ['[%d] "%s" -> %s' % (i, t[:70], u)
+                 for i, (u, t) in enumerate(seen.items())]
+
+        if not lines:
+            return "(no links with real URLs found on this page)"
+
+        header = (
+            "Real URLs from the page. Copy them EXACTLY - do not edit, "
+            "shorten or guess any part of them.\n"
+        )
+        return header + "\n".join(lines)
+
     def get_links(self):
         """Grab visible links with real URLs — used by research mode to find sources."""
         elements = self.page.query_selector_all("a")
@@ -373,6 +428,39 @@ class BrowserSession:
 
             results.append({"text": text[:100], "url": href})
         return results
+
+
+def _clean_href(href, base_url):
+    """Turn a raw href into a real absolute URL, or None if it's not usable."""
+    if href.startswith("//"):
+        href = "https:" + href
+
+    # "/dp/B0..." and "product.html" are relative - join them to the page
+    href = urljoin(base_url, href)
+
+    if not href.startswith("http"):
+        return None  # mailto:, javascript:, etc.
+
+    # search engines wrap results in tracking redirects - unwrap to the real target
+    if "duckduckgo.com/l/" in href:
+        query = parse_qs(urlparse(href).query)
+        real_url = query.get("uddg")
+        if not real_url:
+            return None
+        href = unquote(real_url[0])
+    elif "bing.com/ck/a" in href:
+        href = _unwrap_bing_redirect(href) or href
+
+    # Shops bolt a huge tracking tail onto every link. Everything from
+    # "/ref=" onward is tracking, and cutting it does three good things:
+    # the url becomes short enough to read, it stops eating the model's
+    # context, and the four different links to the SAME product collapse
+    # into one so the list isn't full of duplicates.
+    marker = href.find("/ref=")
+    if marker != -1:
+        href = href[:marker]
+
+    return href
 
 
 def _unwrap_bing_redirect(href):
@@ -465,6 +553,8 @@ def _run_action(action, url, index, text):
         return _session.download(int(index))
     if action == "read":
         return _session.read_text()
+    if action == "links":
+        return _session.list_links()
     if action == "close":
         _session.close()
         _session = None

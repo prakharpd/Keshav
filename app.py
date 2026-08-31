@@ -49,7 +49,14 @@ BROWSER_INSTRUCTIONS = (
     "or closing a popup, since element indexes come from the most recent "
     "snapshot. Never click Buy, Add to Cart, Place Order, or anything "
     "that spends money or submits a purchase unless the user explicitly "
-    "asks you to."
+    "asks you to. "
+    "NEVER write a URL from memory and never guess one. A link you did "
+    "not read off the page will almost always be a dead 404. If the user "
+    "asks for links, call browser_action with action='links' on the "
+    "results page and copy the URLs from that list character for "
+    "character. If you do not have a real URL for something, say you "
+    "could not get the link instead of making one up, and never label a "
+    "guess as an 'estimated link'."
 )
 
 IMAGE_INSTRUCTIONS = (
@@ -105,7 +112,10 @@ TOOLS = [
                 "snapshot also lists images as '(image)' entries, so "
                 "you can download a product photo or thumbnail the same "
                 "way as a download link; 'read' returns "
-                "the page's visible text; 'close' shuts the browser down. "
+                "the page's visible text; 'links' lists every visible link "
+                "on the page together with its REAL url — use this whenever "
+                "the user wants links, and copy the urls exactly as shown; "
+                "'close' shuts the browser down. "
                 "If a login/signup popup covers the page, snapshot first "
                 "to find its close button (often shown as an icon "
                 "button) and click it before doing anything else."
@@ -123,6 +133,7 @@ TOOLS = [
                             "press_enter",
                             "download",
                             "read",
+                            "links",
                             "close",
                         ],
                         "description": "Which browser action to perform.",

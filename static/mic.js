@@ -31,9 +31,16 @@ let stoppedOnPurpose = false; // tells us not to auto-restart
 // --- setup ------------------------------------------------------------
 
 function setupMic() {
+  // Show the button no matter what. Hiding it on failure just looks
+  // broken - if speech isn't available the button says so when clicked.
+  micBtn.hidden = false;
+
   if (!SpeechRecognitionAPI) {
-    console.log("[mic] this browser has no speech recognition — use Chrome or Edge");
-    return; // button stays hidden
+    micBtn.classList.add("mic-btn--off");
+    micBtn.title = "Speech input not available in this browser - click for details";
+    console.log("[mic] no SpeechRecognition in this browser");
+    console.log("[mic] secure context:", window.isSecureContext, "| origin:", location.origin);
+    return; // hands-free and language pickers stay hidden - nothing to control
   }
 
   recognition = new SpeechRecognitionAPI();
@@ -45,7 +52,6 @@ function setupMic() {
   micLang.value = recognition.lang;
   handsFreeToggle.checked = localStorage.getItem("hands_free") === "yes";
 
-  micBtn.hidden = false;
   handsFreeWrap.hidden = false;
   micLang.hidden = false;
 
@@ -152,6 +158,15 @@ function submitHeard(text) {
 
 if (micBtn) {
   micBtn.addEventListener("click", () => {
+    if (!SpeechRecognitionAPI) {
+      addMessage(
+        "Speech input needs Chrome or Edge. Firefox has no speech recognition, " +
+        "and Brave switches it off by default (Settings > Privacy > 'Web Speech API'). " +
+        "Everything else, including the assistant reading replies out loud, still works.",
+        "error"
+      );
+      return;
+    }
     if (listening) {
       stopListening();
     } else {
