@@ -1,6 +1,6 @@
 # Voice feature (Kokoro TTS)
 
-This is an **optional add-on**. If you skip it, the app runs exactly as
+This is an **add-on**. If you skip it, the app runs exactly as
 it did before — the speaker button simply never appears.
 
 ## What it does
