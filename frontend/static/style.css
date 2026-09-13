@@ -1,9 +1,9 @@
 /* ============================================================
    mini-openclaw — design tokens
    ------------------------------------------------------------
-   Theme: "local control panel" — dark deep-sea background,
-   monospace status bar (feels like you're watching your own
-   Gateway run), coral/lobster accent, teal for "connected".
+   Theme: "midnight violet" — dark indigo background, monospace
+   status bar (feels like you're watching your own Gateway run),
+   violet accent, warm amber for "connected".
 
    All colors and spacing live here as CSS variables. Change a
    value in :root and it updates everywhere — that's the main
@@ -11,21 +11,28 @@
    ============================================================ */
 
 :root {
+  /* Tells the browser this page is dark-themed, so native UI it draws
+     itself — scrollbars, the popup list under a <select> — uses its
+     dark variant instead of defaulting to light. Without this, native
+     scrollbars show up as a jarring pale gray no matter what colors
+     the rest of the page uses. */
+  color-scheme: dark;
+
   /* surfaces */
-  --bg: #0b1f2a;
-  --panel: #122a37;
-  --panel-alt: #0f2530;
-  --border: #1e3d4d;
+  --bg: #0f0e17;
+  --panel: #17161f;
+  --panel-alt: #1c1b26;
+  --border: #2b2938;
 
   /* text */
-  --text: #e8f1f2;
-  --text-muted: #7fa0ac;
+  --text: #f2f0f5;
+  --text-muted: #948fb0;
 
   /* accents */
-  --accent: #ff6b4a;        /* lobster coral — primary actions, user bubbles */
-  --accent-dim: #c94f34;
-  --accent-2: #4ecdc4;      /* teal — "connected" state, assistant highlight */
-  --danger: #ff6161;
+  --accent: #7c5cff;        /* violet — primary actions, user bubbles */
+  --accent-dim: #6144cc;
+  --accent-2: #ffb84c;      /* amber — "connected" state, assistant highlight */
+  --danger: #ff5470;
 
   /* type */
   --font-body: "Inter", system-ui, sans-serif;
@@ -45,13 +52,41 @@ body {
   min-height: 100vh;
   background: var(--bg);
   background-image:
-    radial-gradient(circle at 15% 0%, rgba(78, 205, 196, 0.06), transparent 40%),
-    radial-gradient(circle at 85% 100%, rgba(255, 107, 74, 0.05), transparent 45%);
+    radial-gradient(circle at 15% 0%, rgba(124, 92, 255, 0.08), transparent 40%),
+    radial-gradient(circle at 85% 100%, rgba(255, 184, 76, 0.06), transparent 45%);
   font-family: var(--font-body);
   color: var(--text);
   display: flex;
   justify-content: center;
   padding: 32px 16px;
+}
+
+/* ---------- scrollbars ----------
+   color-scheme: dark (above) fixes most of this on its own, but these
+   make the scrollbar thin and match the panel colors instead of just
+   "browser dark gray", in every scrollable area of the app. */
+
+* {
+  scrollbar-width: thin;                        /* Firefox */
+  scrollbar-color: var(--border) transparent;   /* Firefox: thumb, track */
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
 .app-layout {
@@ -92,9 +127,21 @@ body {
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  transition: width 0.2s ease;
+}
+
+/* Collapsed by default (see app.js) — a slim rail you can click to
+   reopen. It expands on its own whenever a new image actually shows
+   up, so you only see it full-size when there's something to see. */
+.image-panel.collapsed {
+  width: 48px;
+  cursor: pointer;
 }
 
 .image-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--panel-alt);
@@ -104,6 +151,40 @@ body {
   color: var(--text-muted);
 }
 
+.image-panel.collapsed .image-panel__header {
+  padding: 14px 0;
+  justify-content: center;
+  border-bottom: none;
+}
+
+.image-panel__header-text {
+  white-space: nowrap;
+}
+
+.image-panel.collapsed .image-panel__header-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.image-panel__collapse-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.image-panel__collapse-btn:hover {
+  color: var(--text);
+}
+
+.image-panel.collapsed .image-panel__collapse-btn {
+  display: none;
+}
+
 .image-panel__body {
   flex: 1;
   overflow-y: auto;
@@ -111,6 +192,19 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.image-panel.collapsed .image-panel__body {
+  display: none;
+}
+
+.image-panel.flash {
+  animation: panel-flash 0.6s ease;
+}
+
+@keyframes panel-flash {
+  0%   { box-shadow: 0 0 0 2px var(--accent-2); }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .image-panel__empty {
@@ -143,6 +237,13 @@ body {
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--panel-alt);
+  /* Without this, the control cluster on the right doesn't shrink far
+     enough at medium window widths — it just overflows past .shell's
+     `overflow: hidden` and gets silently clipped (the reset button and
+     language picker can end up invisible and unclickable). Wrapping
+     onto a second line keeps everything visible and reachable instead. */
+  flex-wrap: wrap;
+  row-gap: 10px;
 }
 
 .statusbar__left {
@@ -167,6 +268,8 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
 
 #status-text {
@@ -187,7 +290,7 @@ body {
 
 .dot--online {
   background: var(--accent-2);
-  box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.6);
+  box-shadow: 0 0 0 0 rgba(255, 184, 76, 0.6);
   animation: pulse 2s infinite;
 }
 
@@ -196,15 +299,20 @@ body {
 }
 
 @keyframes pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.5); }
-  70%  { box-shadow: 0 0 0 6px rgba(78, 205, 196, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(78, 205, 196, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(255, 184, 76, 0.5); }
+  70%  { box-shadow: 0 0 0 6px rgba(255, 184, 76, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 184, 76, 0); }
 }
 
-.research-toggle {
+/* Pill-style toggle switch. The checkbox itself is still a real
+   <input type="checkbox"> — just visually hidden — so the existing
+   JS (research-toggle.checked, change listeners, etc.) needs no
+   changes at all; only its appearance is different. */
+
+.switch {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -213,31 +321,53 @@ body {
   user-select: none;
 }
 
-.research-toggle input {
-  accent-color: var(--accent-2);
-  cursor: pointer;
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
 }
 
-.btn-ghost {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 5px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+.switch__track {
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s;
 }
 
-.btn-ghost:hover {
-  border-color: var(--accent);
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.switch:has(input:checked) .switch__track {
+  background: var(--accent-2);
+}
+
+.switch:has(input:checked) .switch__thumb {
+  transform: translateX(13px);
+  background: var(--panel);
+}
+
+.switch:has(input:checked) .switch__text {
   color: var(--text);
 }
 
-.btn-ghost:disabled {
+.switch input:focus-visible ~ .switch__track {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.options-menu__reset:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -339,7 +469,7 @@ body {
 
 .row--user .bubble {
   background: var(--accent);
-  color: #1a0e0a;
+  color: #ffffff;
   border-bottom-right-radius: 4px;
 }
 
@@ -352,9 +482,9 @@ body {
 }
 
 .row--error .bubble {
-  background: rgba(255, 97, 97, 0.1);
-  border: 1px solid rgba(255, 97, 97, 0.35);
-  color: #ffb3b3;
+  background: rgba(255, 84, 112, 0.1);
+  border: 1px solid rgba(255, 84, 112, 0.35);
+  color: #ffb3c0;
 }
 
 /* thinking / typing indicator */
@@ -390,11 +520,110 @@ body {
   padding: 14px 16px;
   border-top: 1px solid var(--border);
   background: var(--panel-alt);
+  position: relative; /* anchors .options-menu, which is positioned off this */
 }
 
 .composer__prompt {
+  background: none;
+  border: none;
   color: var(--accent);
   font-size: 15px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 6px;
+  line-height: 1;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.composer__prompt:hover {
+  background: rgba(124, 92, 255, 0.12);
+}
+
+/* rotates the ">" into a "v" while the options menu is open */
+.composer__prompt[aria-expanded="true"] {
+  transform: rotate(90deg);
+  background: rgba(124, 92, 255, 0.18);
+}
+
+/* ---------- options menu (research mode, voice, hands-free, reset) ----------
+   Pops up above the ">" button. Everything inside it is the exact same
+   elements that used to sit in the status bar — same ids, same JS — just
+   moved here and given a menu-row layout instead of a single inline row. */
+
+.options-menu {
+  position: absolute;
+  left: 16px;
+  bottom: calc(100% + 8px);
+  width: 230px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 8px;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 5;
+}
+
+.options-menu.open {
+  display: flex;
+}
+
+.options-menu .switch {
+  padding: 8px;
+  border-radius: 7px;
+}
+
+.options-menu .switch:hover,
+.options-menu__row:hover {
+  background: var(--panel-alt);
+}
+
+.options-menu__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 7px;
+}
+
+.options-menu__row .switch {
+  padding: 4px;
+}
+
+/* When voice or hands-free isn't available, its label stays hidden (see
+   app.js / mic.js) — collapse the whole row then too, so there's no empty
+   gap left behind in the menu. */
+.options-menu__row:has(#voice-toggle-wrap[hidden]),
+.options-menu__row:has(#hands-free-wrap[hidden]) {
+  display: none;
+}
+
+.options-menu__divider {
+  height: 1px;
+  background: var(--border);
+  margin: 6px 4px;
+}
+
+.options-menu__reset {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.options-menu__reset:hover {
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .composer__input {
@@ -419,7 +648,7 @@ body {
 
 .btn-primary {
   background: var(--accent);
-  color: #1a0e0a;
+  color: #ffffff;
   border: none;
   font-weight: 600;
   font-size: 13px;
@@ -430,7 +659,7 @@ body {
 }
 
 .btn-primary:hover {
-  background: #ff7c5e;
+  background: #8f6fff;
 }
 
 .btn-primary:active {
@@ -537,7 +766,7 @@ input:focus-visible {
 .speak-btn--playing {
   opacity: 1;
   border-color: var(--accent-2);
-  background: rgba(78, 205, 196, 0.1);
+  background: rgba(255, 184, 76, 0.1);
 }
 
 @keyframes speak-pulse {
@@ -545,7 +774,7 @@ input:focus-visible {
   50%      { opacity: 1; }
 }
 
-/* .research-toggle sets display:flex, which beats the browser's built-in
+/* .switch sets display:flex, which beats the browser's built-in
    rule for the `hidden` attribute. Without this the voice controls would
    show up even when Kokoro isn't available. */
 .voice-controls[hidden],
@@ -574,13 +803,13 @@ input:focus-visible {
 /* red and pulsing while it is actually hearing you */
 .mic-btn--listening {
   border-color: var(--danger);
-  background: rgba(255, 97, 97, 0.14);
+  background: rgba(255, 84, 112, 0.14);
   animation: mic-pulse 1.2s ease-in-out infinite;
 }
 
 @keyframes mic-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 97, 97, 0.45); }
-  50%      { box-shadow: 0 0 0 6px rgba(255, 97, 97, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 84, 112, 0.45); }
+  50%      { box-shadow: 0 0 0 6px rgba(255, 84, 112, 0); }
 }
 
 /* same override problem as the voice controls: an author display rule

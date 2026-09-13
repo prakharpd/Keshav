@@ -2,68 +2,30 @@
 Kokoro text-to-speech — a completely separate feature.
 
 Design rule for this file: nothing else in the app depends on it.
-app.py imports it inside a try/except, so if Kokoro is not installed
-(or the model files are missing) the chat, browser and research
-features keep working exactly as they did before.
+backend/flask_app/app.py imports it inside a try/except, so if Kokoro
+is not installed (or the model files are missing) the chat, browser
+and research features keep working exactly as before.
 
 Kokoro is loaded lazily — the first /speak request pays the ~2 second
 load cost, and every request after that reuses the same model.
-
-Model files are NOT installed by pip. Download them once into
-./voice_models/ :
-  kokoro-v1.0.onnx   (~310 MB)
-  voices-v1.0.bin    (~27 MB)
-See README_VOICE.md for the exact links.
 """
 
 import os
-import re
 import wave
 import hashlib
 import threading
 
-MODEL_DIR = "./voice_models"
-VOICES_FILE = os.path.join(MODEL_DIR, "voices-v1.0.bin")
-CACHE_DIR = "./voice_cache"
-
-# Kokoro ships three sizes of the same model. Whichever one you download
-# into voice_models/ is the one that gets used - smallest first, since
-# the lighter ones are faster on a CPU. Drop in a different file later
-# and it switches automatically, no code change needed.
-MODEL_CHOICES = [
-    "kokoro-v1.0.int8.onnx",   # ~88 MB  - fastest, slightly rougher
-    "kokoro-v1.0.fp16.onnx",   # ~169 MB - good middle ground
-    "kokoro-v1.0.onnx",        # ~310 MB - best quality, heaviest
-]
-
-
-def find_model():
-    """Return the path of the first model file that actually exists."""
-    for name in MODEL_CHOICES:
-        path = os.path.join(MODEL_DIR, name)
-        if os.path.exists(path):
-            return path
-    return None
-
-DEFAULT_VOICE = "af_heart"
-DEFAULT_SPEED = 1.0
-SAMPLE_RATE = 24000  # Kokoro always outputs 24 kHz
-
-# A research report can be 5000+ characters. Reading all of it out loud
-# would take several minutes and freeze the server (see the threading
-# note in app.py), so we speak the beginning and stop.
-MAX_CHARS = 1500
-
-# Voices worth offering. Kokoro ships many more - these are the clearest.
-VOICES = [
-    "af_heart",    # American female, warm - good default
-    "af_bella",    # American female, brighter
-    "am_michael",  # American male
-    "bf_emma",     # British female
-    "bm_george",   # British male
-    "hf_alpha",    # Hindi female
-    "hm_omega",    # Hindi male
-]
+from backend.voice_mode.voice_config import (
+    MODEL_DIR,
+    VOICES_FILE,
+    CACHE_DIR,
+    DEFAULT_VOICE,
+    DEFAULT_SPEED,
+    SAMPLE_RATE,
+    VOICES,
+    find_model,
+)
+from backend.voice_mode.text_cleaning import clean_for_speech, split_sentences
 
 # --- lazy loading -----------------------------------------------------
 # _kokoro stays None until someone actually asks for audio. _load_error
@@ -92,10 +54,10 @@ def _load():
 
     model_file = find_model()
     if model_file is None:
-        _load_error = f"No Kokoro model found in {MODEL_DIR}. See README_VOICE.md."
+        _load_error = f"No Kokoro model found in {MODEL_DIR}. See README.md."
         return None
     if not os.path.exists(VOICES_FILE):
-        _load_error = f"Missing voices file: {VOICES_FILE}. See README_VOICE.md."
+        _load_error = f"Missing voices file: {VOICES_FILE}. See README.md."
         return None
 
     try:
@@ -127,7 +89,7 @@ def voice_status():
     if not installed:
         reason = "kokoro-onnx not installed"
     elif not models_present:
-        reason = "model files not downloaded (see README_VOICE.md)"
+        reason = "model files not downloaded (see README.md)"
     elif _load_error:
         reason = _load_error
     else:
@@ -139,79 +101,6 @@ def voice_status():
         "voices": VOICES,
         "default_voice": DEFAULT_VOICE,
     }
-
-
-# --- turning a chat reply into something worth reading aloud ----------
-
-def clean_for_speech(text):
-    """
-    Strip markdown so Kokoro doesn't literally say
-    "exclamation bracket description bracket slash downloads slash
-    image underscore 28 dot webp".
-
-    The chat bubbles keep their formatting - this only affects audio.
-    """
-    if not text:
-        return ""
-
-    # images: drop them completely, they're shown in the side panel
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
-
-    # links: keep the words, drop the URL
-    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-
-    # code blocks and inline code
-    text = re.sub(r"```[\s\S]*?```", " (code block) ", text)
-    text = re.sub(r"`([^`]*)`", r"\1", text)
-
-    # bold / italic / headings / list bullets / blockquotes
-    text = re.sub(r"\*\*([^*]*)\*\*", r"\1", text)
-    text = re.sub(r"\*([^*]*)\*", r"\1", text)
-    text = re.sub(r"^#{1,6}\s*", "", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*>\s?", "", text, flags=re.MULTILINE)
-
-    # bare URLs - nobody wants to hear "h t t p s colon slash slash"
-    text = re.sub(r"https?://\S+", " ", text)
-
-    # emoji and other symbols Kokoro can't pronounce
-    text = re.sub(r"[\U00010000-\U0010ffff]", " ", text)
-    text = re.sub(r"[←-⯿☀-➿]", " ", text)
-
-    # tidy up whitespace
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n{2,}", "\n", text)
-    text = text.strip()
-
-    if len(text) > MAX_CHARS:
-        # cut at the last sentence end so it doesn't stop mid-word
-        cut = text[:MAX_CHARS]
-        last_stop = max(cut.rfind("."), cut.rfind("!"), cut.rfind("?"))
-        if last_stop > MAX_CHARS // 2:
-            cut = cut[: last_stop + 1]
-        text = cut + " That's the short version."
-
-    return text
-
-
-def _split_sentences(text):
-    """
-    Kokoro handles a few sentences at a time best. Splitting also lets
-    long replies start playing sooner in a future streaming version.
-    """
-    parts = re.split(r"(?<=[.!?])\s+", text)
-    chunks = []
-    current = ""
-    for part in parts:
-        if len(current) + len(part) < 400:
-            current = (current + " " + part).strip()
-        else:
-            if current:
-                chunks.append(current)
-            current = part
-    if current:
-        chunks.append(current)
-    return chunks or [text]
 
 
 # --- the actual work --------------------------------------------------
@@ -247,7 +136,7 @@ def speak_to_file(text, voice=DEFAULT_VOICE, speed=DEFAULT_SPEED):
             raise RuntimeError(_load_error or "Voice is not available.")
 
         pieces = []
-        for chunk in _split_sentences(spoken):
+        for chunk in split_sentences(spoken):
             samples, _ = kokoro.create(chunk, voice=voice, speed=speed, lang="en-us")
             pieces.append(samples)
 

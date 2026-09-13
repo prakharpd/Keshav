@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Keshav</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="app-layout">
+
+    <aside class="image-panel collapsed" id="image-panel">
+      <div class="image-panel__header">
+        <span class="image-panel__header-text mono">images</span>
+        <button type="button" class="image-panel__collapse-btn" id="image-panel-collapse-btn" title="Collapse">✕</button>
+      </div>
+      <div id="image-panel-body" class="image-panel__body">
+        <p class="image-panel__empty">No images yet.</p>
+      </div>
+    </aside>
+
+    <div class="shell">
+
+    <!-- Status bar: acts like a tiny "Gateway" readout — real connection info,
+         not decoration. This is the one thing on the page that isn't just chat. -->
+    <header class="statusbar">
+      <div class="statusbar__left">
+        <span class="claw">🪈</span>
+        <span class="statusbar__title">Keshav</span>
+      </div>
+      <div class="statusbar__right">
+        <span id="status-dot" class="dot dot--pending"></span>
+        <span id="status-text" class="mono">checking connection…</span>
+      </div>
+    </header>
+
+    <!-- Chat log -->
+    <main id="chat-window" class="chat-window">
+      <div id="empty-state" class="empty-state">
+        <p class="empty-state__lead">No messages yet.</p>
+        <p class="empty-state__sub">
+          Everything below runs on your own machine through Ollama.
+          Ask something to get started.
+        </p>
+      </div>
+    </main>
+
+    <!-- Composer -->
+    <form id="chat-form" class="composer">
+      <button type="button" id="options-btn" class="composer__prompt mono" title="Options" aria-expanded="false" aria-haspopup="true">&gt;</button>
+      <input
+        id="message-input"
+        class="composer__input"
+        type="text"
+        placeholder="Message your assistant…"
+        autocomplete="off"
+      />
+      <button type="button" id="mic-btn" class="mic-btn" title="Speak your message" hidden>🎤</button>
+      <button type="submit" class="btn-primary">Send</button>
+
+      <!-- Everything that used to live in the status bar now lives here,
+           behind the ">" button — same elements, same ids, just moved so
+           the status bar isn't a wall of controls. -->
+      <div class="options-menu" id="options-menu">
+        <label class="switch mono">
+          <input type="checkbox" id="research-toggle" />
+          <span class="switch__track"><span class="switch__thumb"></span></span>
+          <span class="switch__text">research mode</span>
+        </label>
+
+        <!-- Voice controls. Both start hidden and are only revealed if
+             /voice/status says Kokoro is actually available, so a missing
+             install just looks like the old UI. -->
+        <div class="options-menu__row">
+          <label class="switch mono voice-controls" id="voice-toggle-wrap" hidden>
+            <input type="checkbox" id="voice-toggle" />
+            <span class="switch__track"><span class="switch__thumb"></span></span>
+            <span class="switch__text">voice</span>
+          </label>
+          <select id="voice-picker" class="voice-picker mono" title="Pick a voice" hidden></select>
+        </div>
+
+        <!-- Speech to text. Hidden unless the browser supports it
+             (Chrome and Edge do, Firefox does not). -->
+        <div class="options-menu__row">
+          <label class="switch mono voice-controls" id="hands-free-wrap" hidden>
+            <input type="checkbox" id="hands-free-toggle" />
+            <span class="switch__track"><span class="switch__thumb"></span></span>
+            <span class="switch__text">hands-free</span>
+          </label>
+          <select id="mic-lang" class="voice-picker mono" title="Language you speak" hidden>
+            <option value="en-IN">en-IN</option>
+            <option value="en-US">en-US</option>
+            <option value="en-GB">en-GB</option>
+            <option value="hi-IN">hi-IN</option>
+          </select>
+        </div>
+
+        <div class="options-menu__divider"></div>
+        <button type="button" id="reset-btn" class="options-menu__reset mono" title="Clear conversation">reset conversation</button>
+      </div>
+    </form>
+
+    </div>
+
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <!-- must come after app.js: mic.js calls sendMessage() from it -->
+  <script src="{{ url_for('static', filename='mic.js') }}"></script>
+</body>
+</html>

@@ -20,6 +20,10 @@ const resetBtn = document.getElementById("reset-btn");
 const researchToggle = document.getElementById("research-toggle");
 const statusDot = document.getElementById("status-dot");
 const statusText = document.getElementById("status-text");
+const imagePanel = document.getElementById("image-panel");
+const imagePanelCollapseBtn = document.getElementById("image-panel-collapse-btn");
+const optionsBtn = document.getElementById("options-btn");
+const optionsMenu = document.getElementById("options-menu");
 
 // Voice elements. These exist in the HTML but stay hidden until
 // /voice/status confirms Kokoro is actually installed and loaded.
@@ -185,6 +189,58 @@ function hideEmptyState() {
   if (emptyState) emptyState.remove();
 }
 
+// --- Collapsible image panel ------------------------------------------
+//
+// Starts collapsed (see the "collapsed" class in index.html) so it
+// doesn't take up space when there's nothing to show. It opens itself
+// the moment a real image lands in it, and you can always open or
+// close it by hand by clicking it.
+
+function expandImagePanel() {
+  imagePanel.classList.remove("collapsed");
+}
+
+function collapseImagePanel() {
+  imagePanel.classList.add("collapsed");
+}
+
+imagePanel.addEventListener("click", () => {
+  if (imagePanel.classList.contains("collapsed")) expandImagePanel();
+});
+
+imagePanelCollapseBtn.addEventListener("click", (e) => {
+  e.stopPropagation(); // otherwise the click also bubbles up and reopens it
+  collapseImagePanel();
+});
+
+// --- Options menu (research mode, voice, hands-free, reset) -----------
+//
+// Everything that used to be a row of controls in the status bar now
+// lives behind the ">" button, so it doesn't crowd the page. The
+// controls themselves (research-toggle, voice-toggle, etc.) are
+// untouched — this just opens and closes the box they sit in.
+
+function closeOptionsMenu() {
+  optionsMenu.classList.remove("open");
+  optionsBtn.setAttribute("aria-expanded", "false");
+}
+
+optionsBtn.addEventListener("click", (e) => {
+  e.stopPropagation(); // otherwise the document click listener below closes it immediately
+  const isOpen = optionsMenu.classList.toggle("open");
+  optionsBtn.setAttribute("aria-expanded", String(isOpen));
+});
+
+// Close on a click anywhere else, but not on a click inside the menu
+// itself (picking a voice or flipping a toggle shouldn't close it).
+document.addEventListener("click", (e) => {
+  if (!optionsMenu.contains(e.target)) closeOptionsMenu();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeOptionsMenu();
+});
+
 function extractImages(text) {
   const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
   const images = [];
@@ -217,11 +273,13 @@ function addImageToPanel(alt, url) {
 
   panelBody.appendChild(item);
   panelBody.scrollTop = panelBody.scrollHeight;
+  expandImagePanel(); // a new image is exactly when it should open on its own
 }
 
 function resetImagePanel() {
   const panelBody = document.getElementById("image-panel-body");
   panelBody.innerHTML = '<p class="image-panel__empty">No images yet.</p>';
+  collapseImagePanel(); // nothing to show yet, so fold it back up
 }
 
 function escapeHtml(text) {
@@ -409,6 +467,7 @@ resetBtn.addEventListener("click", async () => {
   chatWindow.appendChild(emptyState || makeEmptyState());
   resetImagePanel();
   resetBtn.disabled = false;
+  closeOptionsMenu();
 });
 
 function makeEmptyState() {

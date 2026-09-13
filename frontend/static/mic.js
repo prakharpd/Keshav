@@ -56,6 +56,14 @@ function setupMic() {
   micLang.hidden = false;
 
   wireRecognition();
+
+  // .checked was just restored from storage, but setting it via JS never
+  // fires a "change" event — the only place that starts hands-free
+  // listening. Without this, a hands-free session left ON from a
+  // previous visit shows as checked but never actually listens.
+  if (handsFreeToggle.checked) {
+    startListening();
+  }
 }
 
 function wireRecognition() {
@@ -91,18 +99,33 @@ function wireRecognition() {
   };
 
   recognition.onerror = (event) => {
-    // "no-speech" just means silence — not worth shouting about
-    if (event.error !== "no-speech" && event.error !== "aborted") {
-      console.log("[mic] error:", event.error);
+    // "no-speech" just means silence, "aborted" means we stopped it
+    // ourselves — neither is worth bothering the user about.
+    if (event.error === "no-speech" || event.error === "aborted") {
+      return;
     }
+
+    console.log("[mic] error:", event.error);
+
+    let message;
     if (event.error === "not-allowed") {
-      addMessage(
-        "Microphone blocked. Allow mic access for this site in your browser, then try again.",
-        "error"
-      );
-      handsFreeToggle.checked = false;
-      localStorage.setItem("hands_free", "no");
+      message = "Microphone blocked. Allow mic access for this site in your browser, then try again.";
+    } else if (event.error === "audio-capture") {
+      message = "No microphone found. Check that one is connected and selected in your system/browser settings, then try again.";
+    } else if (event.error === "network") {
+      message = "Could not reach the online speech service. Chrome/Edge need internet access to turn speech into text — check your connection (or firewall/VPN), then try again.";
+    } else if (event.error === "service-not-allowed") {
+      message = "Speech recognition was blocked by your browser or an extension (e.g. Brave disables this by default under Settings > Privacy). Turn it on, then try again.";
+    } else {
+      message = `Speech input stopped unexpectedly (${event.error}). Try again, or type your message instead.`;
     }
+    addMessage(message, "error");
+
+    // Whatever just happened is a hard stop for this listening session —
+    // turn hands-free off so it doesn't silently retry in a loop, and so
+    // the toggle doesn't sit there showing "on" while nothing listens.
+    handsFreeToggle.checked = false;
+    localStorage.setItem("hands_free", "no");
   };
 
   recognition.onend = () => {
