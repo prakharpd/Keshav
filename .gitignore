@@ -13,13 +13,8 @@ env/
 .env.*
 !.env.example
 
-# Browser/session data
-cookies/
-downloads/
-
-# Voice (Kokoro) — big model files and generated audio, never commit these
-voice_models/
-voice_cache/
+# Runtime/data folders (browser profiles, downloads, voice cache & models)
+support/
 
 # IDE
 .vscode/
