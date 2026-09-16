@@ -27,6 +27,8 @@ const SpeechRecognitionAPI =
 let recognition = null;
 let listening = false;
 let stoppedOnPurpose = false; // tells us not to auto-restart
+let silenceTimer = null;
+const HANDS_FREE_PAUSE_MS = 1500; // hands-free: how long true silence must last before we consider the turn done
 
 // --- setup ------------------------------------------------------------
 
@@ -76,26 +78,80 @@ function wireRecognition() {
   };
 
   recognition.onresult = (event) => {
-    let finalText = "";
-    let interimText = "";
+    if (stoppedOnPurpose) return; // trailing result after our own .stop() - ignore it
 
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const chunk = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        finalText += chunk;
-      } else {
-        interimText += chunk;
+    if (recognition.continuous) {
+      // Hands-free: results build up across the whole session, so
+      // recompute the full transcript from scratch every time instead
+      // of just the newest chunk.
+      const finalParts = [];
+      const interimParts = [];
+
+      for (let i = 0; i < event.results.length; i++) {
+        const chunk = event.results[i][0].transcript.trim();
+        if (!chunk) continue;
+        if (event.results[i].isFinal) {
+          finalParts.push(chunk);
+        } else {
+          interimParts.push(chunk);
+        }
+      }
+
+      const finalText = finalParts.join(" ");
+      const interimText = interimParts.join(" ");
+      input.value = [finalText, interimText].filter(Boolean).join(" ");
+
+      if (!input.value) return; // nothing usable yet - don't arm the timer
+
+      // Don't send the moment Chrome finalizes a phrase - that's just
+      // Chrome's own aggressive pause detection, and cuts people off
+      // mid-thought. Instead, wait for real silence (no new speech at
+      // all for HANDS_FREE_PAUSE_MS) before deciding the turn is done.
+      // A fresh transcript chunk is an early, legitimate "still going"
+      // signal when the cloud STT is keeping up - onspeechend below
+      // covers the case where it falls behind.
+      armSilenceTimer();
+    } else {
+      // Manual single-shot mic button: unchanged - send as soon as
+      // Chrome finalizes the one thing you said.
+      let finalText = "";
+      let interimText = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const chunk = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalText += chunk;
+        } else {
+          interimText += chunk;
+        }
+      }
+
+      input.value = (finalText || interimText).trim();
+
+      if (finalText.trim()) {
+        stoppedOnPurpose = true;
+        recognition.stop();
+        submitHeard(finalText.trim());
       }
     }
+  };
 
-    // show the words landing live in the message box
-    input.value = (finalText || interimText).trim();
+  // Local mic voice-activity detection (VAD) - independent of the cloud
+  // STT round-trip that drives onresult above. A slow STT response (not
+  // an actual pause) can make onresult go quiet for a while even though
+  // the user is still talking; these give a second, more direct "are
+  // they still making sound right now" signal so hands-free doesn't cut
+  // them off just because the transcript lagged.
+  recognition.onspeechstart = () => {
+    if (!recognition.continuous) return; // manual mode: untouched
+    clearTimeout(silenceTimer);
+  };
 
-    if (finalText.trim()) {
-      stoppedOnPurpose = true; // we got what we wanted, don't restart yet
-      recognition.stop();
-      submitHeard(finalText.trim());
-    }
+  recognition.onspeechend = () => {
+    if (!recognition.continuous) return; // manual mode: untouched
+    if (stoppedOnPurpose) return; // trailing event after our own .stop()
+    if (!input.value.trim()) return; // nothing captured yet - nothing to submit
+    armSilenceTimer();
   };
 
   recognition.onerror = (event) => {
@@ -121,6 +177,8 @@ function wireRecognition() {
     }
     addMessage(message, "error");
 
+    clearTimeout(silenceTimer);
+
     // Whatever just happened is a hard stop for this listening session —
     // turn hands-free off so it doesn't silently retry in a loop, and so
     // the toggle doesn't sit there showing "on" while nothing listens.
@@ -129,6 +187,7 @@ function wireRecognition() {
   };
 
   recognition.onend = () => {
+    clearTimeout(silenceTimer); // belt-and-suspenders against a stray browser-forced session end
     listening = false;
     micBtn.classList.remove("mic-btn--listening");
     micBtn.textContent = "🎤";
@@ -156,6 +215,10 @@ function startListening() {
   // Never listen while a reply is still being worked on.
   if (input.disabled) return;
 
+  // Manual click = single utterance, sent as soon as it's heard.
+  // Hands-free = keep listening through pauses; onresult decides when
+  // you're actually done, using its own silence timer.
+  recognition.continuous = handsFreeToggle.checked;
   stoppedOnPurpose = false;
   try {
     recognition.start();
@@ -167,8 +230,24 @@ function startListening() {
 
 function stopListening() {
   if (!recognition || !listening) return;
+  clearTimeout(silenceTimer);
   stoppedOnPurpose = true;
   recognition.stop();
+}
+
+function armSilenceTimer() {
+  clearTimeout(silenceTimer);
+  silenceTimer = setTimeout(fireHandsFreeSilence, HANDS_FREE_PAUSE_MS);
+}
+
+// Shared by both the onresult-armed path (a new transcript chunk arrived)
+// and the onspeechend-armed path (local mic VAD says the user stopped
+// making sound) - whichever timer reaches zero first ends the turn.
+function fireHandsFreeSilence() {
+  if (!listening || !input.value.trim()) return;
+  stoppedOnPurpose = true;
+  recognition.stop();
+  submitHeard(input.value.trim());
 }
 
 function submitHeard(text) {
