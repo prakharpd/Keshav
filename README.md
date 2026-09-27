@@ -2,7 +2,7 @@
 - Trying to improve Research capabilities of it.
 - Codes are AI assisted.
 - Adding voice conversation feature
-
+- Added model switching capabilities including Open AI, ANthropic, Gemini, Groq and Ollama Models.
 ## Project layout
 
 ```

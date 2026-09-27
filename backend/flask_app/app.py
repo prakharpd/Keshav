@@ -5,6 +5,7 @@ voice_mode/memory folders — this file just wires HTTP requests to it.
 """
 
 import os
+import time
 from pathlib import Path
 
 import requests
@@ -12,7 +13,7 @@ from dotenv import load_dotenv
 from flask import Flask, request, jsonify, render_template, send_from_directory, send_file
 
 from backend.agent.agent_loop import ask_assistant
-from backend.agent.config import MODEL, OLLAMA_HOST
+from backend.agent import config, provider_state
 from backend.agent.llm_client import ask_llm_plain, ask_llm_verify
 from backend.research.research_tool import run_research
 from backend.memory.conversation_memory import add_user_message, add_assistant_message, clear as clear_history
@@ -57,27 +58,126 @@ def status():
     instead of just assuming everything is set up correctly.
     """
     try:
-        r = requests.get(f"{OLLAMA_HOST}/api/tags", timeout=5)
+        r = requests.get(f"{config.OLLAMA_HOST}/api/tags", timeout=5)
         r.raise_for_status()
         installed_models = [m["name"] for m in r.json().get("models", [])]
         return jsonify(
             {
                 "connected": True,
-                "host": OLLAMA_HOST,
-                "model": MODEL,
-                "model_available": MODEL in installed_models,
+                "host": config.OLLAMA_HOST,
+                "model": config.MODEL,
+                "model_available": config.MODEL in installed_models,
             }
         )
     except Exception as e:
         return jsonify(
             {
                 "connected": False,
-                "host": OLLAMA_HOST,
-                "model": MODEL,
+                "host": config.OLLAMA_HOST,
+                "model": config.MODEL,
                 "model_available": False,
                 "error": str(e),
             }
         )
+
+
+# Checking every model's capabilities is one /api/show round trip each —
+# fine once, too slow to redo on every /models or /provider call (14
+# locally-pulled models took over 30s end to end). Cache it briefly;
+# newly-pulled models show up within a few minutes instead of instantly.
+_MODEL_CAPABILITY_CACHE = {"models": None, "checked_at": 0.0}
+_MODEL_CACHE_TTL_SECONDS = 300
+
+
+def _ollama_tool_capable_models():
+    """Every locally-pulled Ollama model that actually supports tool-calling.
+
+    The agent always attaches the browser_action tool schema to every
+    request — a model without tools support (e.g. gemma3:4b) doesn't just
+    ignore it, Ollama rejects the whole request with a 400. /api/tags
+    doesn't say which models support tools, so this checks each one's
+    /api/show capabilities list too.
+    """
+    now = time.time()
+    if (
+        _MODEL_CAPABILITY_CACHE["models"] is not None
+        and now - _MODEL_CAPABILITY_CACHE["checked_at"] < _MODEL_CACHE_TTL_SECONDS
+    ):
+        return _MODEL_CAPABILITY_CACHE["models"]
+
+    r = requests.get(f"{config.OLLAMA_HOST}/api/tags", timeout=5)
+    r.raise_for_status()
+    names = [m["name"] for m in r.json().get("models", [])]
+
+    capable = []
+    for name in names:
+        try:
+            show = requests.post(f"{config.OLLAMA_HOST}/api/show", json={"model": name}, timeout=5)
+            show.raise_for_status()
+            if "tools" in show.json().get("capabilities", []):
+                capable.append(name)
+        except Exception:
+            continue  # can't confirm it supports tools — leave it out
+
+    _MODEL_CAPABILITY_CACHE["models"] = capable
+    _MODEL_CAPABILITY_CACHE["checked_at"] = now
+    return capable
+
+
+@app.route("/models")
+def models():
+    """Feeds the model switcher: locally-pulled Ollama models that support
+    tool-calling, the known cloud providers, and what's active right now."""
+    try:
+        ollama_models = _ollama_tool_capable_models()
+    except Exception:
+        ollama_models = []
+
+    return jsonify(
+        {
+            "ollama_models": ollama_models,
+            "cloud_providers": provider_state.CLOUD_PROVIDERS,
+            "active_provider": provider_state.ACTIVE_PROVIDER,
+            "active_model": provider_state.get_active_model(),
+        }
+    )
+
+
+@app.route("/provider", methods=["POST"])
+def switch_provider():
+    """Switch which model/provider /chat and /research use. A pasted API
+    key is held only in provider_state's in-memory dict for this run —
+    never written to disk, never echoed back in this or any response."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Invalid request — expected JSON"}), 400
+
+    provider = (data.get("provider") or "").strip().lower()
+    if provider not in provider_state.KNOWN_PROVIDERS:
+        return jsonify({"error": f'Unknown provider "{provider}"'}), 400
+
+    model = (data.get("model") or "").strip() or None
+    api_key = (data.get("api_key") or "").strip() or None
+
+    if provider == "ollama":
+        try:
+            installed = _ollama_tool_capable_models()
+        except Exception as e:
+            return jsonify({"error": f"Could not verify model with Ollama: {e}"}), 500
+        model = model or config.MODEL
+        if model not in installed:
+            return jsonify({"error": f'Model "{model}" is not pulled in Ollama, or does not support tool calling'}), 400
+    elif not api_key and provider not in provider_state.API_KEYS:
+        return jsonify({"error": f"An API key is required to use {provider}"}), 400
+
+    provider_state.set_provider(provider, model=model, api_key=api_key)
+    return jsonify(
+        {
+            "status": "ok",
+            "provider": provider,
+            "model": provider_state.get_active_model(),
+        }
+    )
 
 
 @app.route("/chat", methods=["POST"])

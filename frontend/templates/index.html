@@ -103,6 +103,23 @@
           </select>
         </div>
 
+        <!-- Model switcher. Options come from GET /models (locally-pulled
+             Ollama models) plus a fixed "other provider…" option. Picking
+             that reveals the provider-form row below it. -->
+        <div class="options-menu__row">
+          <select id="model-picker" class="voice-picker mono" title="Pick a model" hidden></select>
+        </div>
+        <div class="options-menu__row provider-form" id="provider-form" hidden>
+          <select id="provider-name-picker" class="voice-picker mono" title="Provider">
+            <option value="openai">OpenAI</option>
+            <option value="groq">Groq</option>
+            <option value="gemini">Gemini</option>
+            <option value="anthropic">Anthropic</option>
+          </select>
+          <input type="password" id="provider-key-input" class="voice-picker mono" placeholder="API key" autocomplete="off" />
+          <button type="button" id="provider-connect-btn" class="options-menu__reset mono">use this key</button>
+        </div>
+
         <div class="options-menu__divider"></div>
         <button type="button" id="reset-btn" class="options-menu__reset mono" title="Clear conversation">reset conversation</button>
       </div>

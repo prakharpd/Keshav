@@ -597,8 +597,17 @@ body {
    app.js / mic.js) — collapse the whole row then too, so there's no empty
    gap left behind in the menu. */
 .options-menu__row:has(#voice-toggle-wrap[hidden]),
-.options-menu__row:has(#hands-free-wrap[hidden]) {
+.options-menu__row:has(#hands-free-wrap[hidden]),
+.options-menu__row:has(#model-picker[hidden]) {
   display: none;
+}
+
+/* The provider-form row has three children (provider select, key input,
+   connect button) instead of the usual two, so it needs to wrap instead
+   of being squeezed into one line. */
+.provider-form {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .options-menu__divider {
@@ -772,6 +781,15 @@ input:focus-visible {
 @keyframes speak-pulse {
   0%, 100% { opacity: 0.4; }
   50%      { opacity: 1; }
+}
+
+/* Same override problem as the voice controls below: .options-menu__row
+   sets display:flex, which beats the browser's built-in rule for the
+   `hidden` attribute. Without this, provider-form would show up even
+   though it starts hidden and is only revealed by picking "other
+   provider…" in model-picker. */
+#provider-form[hidden] {
+  display: none !important;
 }
 
 /* .switch sets display:flex, which beats the browser's built-in
