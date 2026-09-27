@@ -7,7 +7,7 @@ text answer (or we hit the safety step limit).
 import json
 
 from backend.agent.config import MAX_TOOL_STEPS
-from backend.agent.llm_client import call_ollama
+from backend.agent.llm_client import call_llm
 from backend.agent.prompts import SYSTEM_PROMPT
 from backend.tools.registry import AVAILABLE_TOOLS
 from backend.memory.conversation_memory import add_user_message, add_assistant_message, get_history
@@ -33,7 +33,7 @@ def ask_assistant(user_message: str) -> str:
 
     for step in range(MAX_TOOL_STEPS):
         print(f"[agent] step {step + 1}/{MAX_TOOL_STEPS}: asking model...", flush=True)
-        assistant_message = call_ollama(messages)
+        assistant_message = call_llm(messages)
         messages.append(assistant_message)
 
         tool_calls = assistant_message.get("tool_calls")
@@ -49,6 +49,7 @@ def ask_assistant(user_message: str) -> str:
         for call in tool_calls:
             fn_name = call["function"]["name"]
             fn_args = call["function"].get("arguments", {})
+            call_id = call.get("id")
 
             # Ollama sometimes sends arguments as a JSON string instead
             # of a dict, depending on the model — handle both.
@@ -64,7 +65,13 @@ def ask_assistant(user_message: str) -> str:
                 except Exception as e:
                     result = f"Error running {fn_name}: {e}"
 
-            messages.append({"role": "tool", "content": str(result)})
+            # Cloud providers need this id to know which call a result
+            # answers (Ollama doesn't use it, but every provider now
+            # supplies one — see providers/ollama_provider.py).
+            tool_message = {"role": "tool", "content": str(result)}
+            if call_id is not None:
+                tool_message["tool_call_id"] = call_id
+            messages.append(tool_message)
 
     # If we get here, the model used tools MAX_TOOL_STEPS times without
     # ever giving a final answer — stop instead of looping forever.

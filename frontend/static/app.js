@@ -31,6 +31,13 @@ const voiceToggleWrap = document.getElementById("voice-toggle-wrap");
 const voiceToggle = document.getElementById("voice-toggle");
 const voicePicker = document.getElementById("voice-picker");
 
+// Model switcher elements.
+const modelPicker = document.getElementById("model-picker");
+const providerForm = document.getElementById("provider-form");
+const providerNamePicker = document.getElementById("provider-name-picker");
+const providerKeyInput = document.getElementById("provider-key-input");
+const providerConnectBtn = document.getElementById("provider-connect-btn");
+
 // --- Connection status -------------------------------------------------
 
 async function checkStatus() {
@@ -183,6 +190,117 @@ function addSpeakButton(row, text) {
   row.appendChild(btn);
 }
 
+// --- Model switcher ------------------------------------------------------
+//
+// model-picker lists every locally-pulled Ollama model plus a fixed
+// "other provider…" option. Picking that reveals provider-form (a
+// provider select + password-type API key input) instead of a model
+// name — the key is sent once to POST /provider and held server-side in
+// memory only; it is never written to localStorage or logged here.
+//
+// Cloud options carry their provider/model in data-* attributes rather
+// than encoding them into the option's value — Ollama model names
+// themselves routinely contain colons (e.g. "gemma4:31b-cloud"), so a
+// "provider:model" string value would be ambiguous with a plain Ollama
+// tag and impossible to tell apart reliably.
+
+const OTHER_PROVIDER_VALUE = "__other__";
+
+async function checkModels() {
+  try {
+    const res = await fetch("/models");
+    const data = await res.json();
+
+    (data.ollama_models || []).forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      modelPicker.appendChild(option);
+    });
+
+    const otherOption = document.createElement("option");
+    otherOption.value = OTHER_PROVIDER_VALUE;
+    otherOption.textContent = "other provider…";
+    modelPicker.appendChild(otherOption);
+
+    if (data.active_provider === "ollama") {
+      modelPicker.value = data.active_model;
+    } else {
+      const option = addCloudOption(data.active_provider, data.active_model);
+      modelPicker.value = option.value;
+    }
+    modelPicker.hidden = false;
+  } catch (err) {
+    console.log("[model] list fetch failed:", err.message);
+  }
+}
+
+function addCloudOption(provider, model) {
+  const existing = Array.from(modelPicker.options).find(
+    (opt) => opt.dataset.provider === provider && opt.dataset.model === model
+  );
+  if (existing) return existing;
+
+  const option = document.createElement("option");
+  option.value = `cloud:${modelPicker.options.length}`; // just needs to be unique; routing reads the data-* attributes below
+  option.textContent = `${provider} · ${model}`;
+  option.dataset.provider = provider;
+  option.dataset.model = model;
+  modelPicker.insertBefore(option, modelPicker.querySelector(`option[value="${OTHER_PROVIDER_VALUE}"]`));
+  return option;
+}
+
+async function switchProvider(body) {
+  try {
+    const res = await fetch("/provider", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (data.status === "ok") {
+      setStatus("online", body.provider === "ollama" ? data.model : `${data.provider} · ${data.model}`);
+    } else {
+      addMessage(data.error || "Could not switch model", "error");
+    }
+    return data;
+  } catch (err) {
+    console.log("[model] switch failed:", err.message);
+    return null;
+  }
+}
+
+modelPicker.addEventListener("change", () => {
+  if (modelPicker.value === OTHER_PROVIDER_VALUE) {
+    providerForm.hidden = false;
+    return;
+  }
+  providerForm.hidden = true;
+
+  const selected = modelPicker.selectedOptions[0];
+  if (selected.dataset.provider) {
+    switchProvider({ provider: selected.dataset.provider });
+  } else {
+    localStorage.setItem("model_name", modelPicker.value);
+    switchProvider({ provider: "ollama", model: modelPicker.value });
+  }
+});
+
+providerConnectBtn.addEventListener("click", async () => {
+  const provider = providerNamePicker.value;
+  const apiKey = providerKeyInput.value.trim();
+  if (!apiKey) return;
+
+  const data = await switchProvider({ provider, api_key: apiKey });
+  providerKeyInput.value = ""; // never leave the key sitting in the field
+
+  if (data && data.status === "ok") {
+    const option = addCloudOption(data.provider, data.model);
+    modelPicker.value = option.value;
+    providerForm.hidden = true;
+  }
+});
+
 // --- Rendering messages --------------------------------------------------
 
 function hideEmptyState() {
@@ -303,6 +421,11 @@ function formatMarkdown(text) {
   formatted = formatted.replace(/^[*-] (.*)$/gm, "<li>$1</li>");
   formatted = formatted.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
   formatted = formatted.replace(/<\/ul>\s*<ul>/g, "");
+
+  // Single-asterisk italics (e.g. *Mirzapur*). Runs after the bullet-list
+  // regex above so a "* " list marker is already <li>-wrapped and can't be
+  // mistaken for the opening asterisk of an italic span.
+  formatted = formatted.replace(/\*([^\s*][^*]*?)\*/g, "<em>$1</em>");
 
   // Strip newlines that sit right next to list tags so blank lines
   // between/around list items don't turn into extra visual gaps once
@@ -486,6 +609,6 @@ function makeEmptyState() {
 // threaded=False (Playwright needs that), so it handles one connection
 // at a time — firing both fetches together makes the second one fail
 // with ERR_CONNECTION_RESET.
-checkStatus().then(checkVoice);
+checkStatus().then(checkVoice).then(checkModels);
 
 input.focus();
