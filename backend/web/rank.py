@@ -11,7 +11,7 @@ import math
 from collections import Counter
 
 from backend.web.passages import Passage, split_passages
-from backend.web.text import clip, tokens
+from backend.web.text import tokens
 
 # Words that point at who or what holds a post right now.
 NOW_WORDS = {"incumbent", "currently", "succeeded", "appointed", "elected", "assumed"}
@@ -73,15 +73,3 @@ def select_evidence(pages, query, budget_chars, per_source_share=0.6, recent_yea
         per_source[passage.source] += size
     chosen.sort(key=lambda p: (p.source, p.index))
     return chosen
-
-
-def format_evidence(passages: list[Passage], labels: list[str]) -> str:
-    """'[1] Title (host)' headers followed by that source's chosen passages."""
-    blocks: list[str] = []
-    current = 0
-    for passage in passages:
-        if passage.source != current:
-            current = passage.source
-            blocks.append(f"[{current}] {clip(labels[current - 1], 110)}")
-        blocks.append(passage.text)
-    return "\n".join(blocks)

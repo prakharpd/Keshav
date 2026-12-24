@@ -13,7 +13,7 @@ from pathlib import Path
 import requests
 from ddgs import DDGS
 
-from backend.agent import config
+from backend import config
 
 MAX_PICTURES = 4
 MAX_BYTES = 8 * 1024 * 1024  # skip huge files

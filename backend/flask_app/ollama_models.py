@@ -7,10 +7,15 @@ import time
 
 import requests
 
-from backend.agent import config
+from backend import config
 
 KEEP_SECONDS = 300
 remembered = {"names": None, "at": 0.0}
+
+
+def is_pulled(model, names):
+    """Ollama calls "llama3" by its full name, "llama3:latest"."""
+    return model in names or f"{model}:latest" in names
 
 
 def pulled_model_names():

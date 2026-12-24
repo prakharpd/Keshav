@@ -1,6 +1,5 @@
 """
-One open browser: Chromium, the page we are looking at, and what the agent
-remembers about it ("click 3" means item 3 of the last snapshot).
+One open browser: Chromium and the page we are looking at.
 
 Create and use it only on the browser thread (see worker.py).
 """
@@ -8,7 +7,6 @@ Create and use it only on the browser thread (see worker.py).
 from playwright.sync_api import sync_playwright
 from playwright_stealth import Stealth
 
-from backend.agent import config
 from backend.browser.launch import launch_chromium
 from backend.browser.screencast import forget_picture, start_screencast
 from backend.browser.worker import nudge_this_page
@@ -23,10 +21,7 @@ def clamp_size(width, height):
 class BrowserSession:
     def __init__(self, headless, viewport):
         self.viewport = dict(viewport)
-        self.items = []  # numbered things from the last snapshot
-        self.seek_query = ""  # what the user is looking for, used to pick page text
         self.last_visit = {}  # site -> time of the last visit
-        self.download_dir = str(config.DOWNLOADS_DIR)
         self.closing = False
         self.page = None
         self.playwright = sync_playwright().start()
@@ -39,7 +34,6 @@ class BrowserSession:
     def use_page(self, page):
         """Look at (and stream) this page from now on."""
         self.page = page
-        self.items = []
         page.on("close", lambda: self.page_closed(page))
         page.set_viewport_size(self.viewport)
         start_screencast(self.context, page)

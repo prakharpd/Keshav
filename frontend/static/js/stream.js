@@ -6,14 +6,18 @@ function showEvent(event, result) {
     setTraceStatus("Thinking…");
     appendTrace("Thought: " + (event.text || ""));
   } else if (event.type === "tool_call") {
-    setTraceStatus("Calling tool: " + (event.name || "tool"));
-    appendTrace("Action: " + (event.name || "tool"));
+    setTraceStatus("Using: " + event.name);
+    appendTrace(`Action: ${event.name} ${Object.values(event.args || {}).join(" · ").slice(0, 120)}`);
   } else if (event.type === "tool_result") {
     appendTrace("Result: " + String(event.result || "").slice(0, 240));
   } else if (event.type === "browser_frame") {
     showBrowserFrame(event);
+  } else if (event.type === "token") {
+    appendLiveText(event.text || "");
   } else if (event.type === "approval_needed") {
     result.pendingApproval = event;
+  } else if (event.type === "needs_you") {
+    result.needsPerson = event;
   } else if (event.type === "answer") {
     result.answer = event.text || "";
   } else if (event.type === "error") {
@@ -40,7 +44,7 @@ async function consumeSse(res) {
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const result = { answer: "", pendingApproval: null };
+  const result = { answer: "", pendingApproval: null, needsPerson: null };
   let buffer = "";
   while (true) {
     const { done, value } = await reader.read();

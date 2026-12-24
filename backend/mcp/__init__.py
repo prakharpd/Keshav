@@ -1,5 +1,1 @@
-"""MCP-pattern tool router for the local desktop agent."""
-
-from backend.mcp.mcp_server import dispatch, list_tool_names, tools_prompt
-
-__all__ = ["dispatch", "list_tool_names", "tools_prompt"]
+"""Outside tools, plugged in through MCP (Model Context Protocol). See tools.py."""

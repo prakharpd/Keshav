@@ -37,7 +37,7 @@ def parse_shop_listings(text):
     return found
 
 
-def extract_shop_products(page, limit=8):
+def extract_shop_products(page, limit=24):
     """Reads title, price and link off the product cards of the page."""
     try:
         rows = page.evaluate(SHOP_CARDS_JS) or []
@@ -49,7 +49,7 @@ def extract_shop_products(page, limit=8):
 
 def shop_results_text(page):
     """The product list as text, or "" if this is not a shop search page."""
-    from backend.agent.browse_targets import is_shop_search_url
+    from backend.web.shop_urls import is_shop_search_url
 
     if not is_shop_search_url(getattr(page, "url", "") or ""):
         return ""

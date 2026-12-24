@@ -11,8 +11,8 @@ A date the user or today's date gives is always fine.
 import math
 import re
 
-from backend.agent.answer_check import COMMON_CAPITALS, SENTENCES
-from backend.agent.date_find import find_dates
+from backend.agent.name_check import COMMON_CAPITALS, SENTENCES
+from backend.web.date_find import find_dates
 from backend.web.text import STOPWORDS
 
 NEAR = 300  # most characters before a date in a page that may hold the names it belongs to
@@ -87,6 +87,14 @@ def unsupported_dates(answer, evidence, *free):
             if not supported:
                 bad.append(date)
     return bad
+
+
+def drop_dates(answer, dates):
+    """"released on June 28, 2026" -> "released", for answers where the date is a side note."""
+    for date in dates:
+        said = rf"\s*\(?\b(?:on|in|by|since|from|dated|as of)\s+(?:the\s+)?{re.escape(date.text)}\)?"
+        answer = re.sub(said, "", answer, flags=re.IGNORECASE)
+    return answer
 
 
 def hide_dates(answer, dates):

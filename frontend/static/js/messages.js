@@ -48,6 +48,6 @@ function makeEmptyState() {
   div.className = "empty-state";
   div.innerHTML =
     '<p class="empty-state__lead">No messages yet.</p>' +
-    '<p class="empty-state__sub">Local desktop agent — files, shell, web, and browser tools on your machine via Ollama. Ask something to get started.</p>';
+    '<p class="empty-state__sub">Ask anything. I can search and read the web, research a topic, and work with your files. Type /help for commands.</p>';
   return div;
 }

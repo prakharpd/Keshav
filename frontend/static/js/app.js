@@ -12,6 +12,8 @@ form.addEventListener("submit", (e) => {
   sendMessage(message);
 });
 
+stopBtn.addEventListener("click", () => fetch("/chat/stop", { method: "POST" }));
+
 resetBtn.addEventListener("click", async () => {
   resetBtn.disabled = true;
   stopSpeaking();

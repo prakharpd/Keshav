@@ -1,314 +1,138 @@
-# Keshav — a local agent harness that works with any model
+# Keshav
 
-A small assistant that **searches the web, reads pages, does deep research, fetches pictures,
-reads shop prices, shows the weather and works on your files** — with any language model:
-a tiny local one (Ollama, LM Studio) or a cloud API (OpenAI, Anthropic, Gemini, Groq,
-OpenRouter, Hugging Face, Together, Mistral, DeepSeek, or any OpenAI-compatible server).
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Local first](https://img.shields.io/badge/Runs%20on-your%20own%20PC-6D4AFF)
+![Providers](https://img.shields.io/badge/Model%20providers-12-2E7D32)
 
-## The idea
+**An AI assistant for your own computer that works with almost any model, small or large.**
 
-Small models are bad at running a long, open-ended tool loop. So this harness does **not** ask
-the model to drive. The code owns the workflow; the model only does small, safe jobs.
+Ask for something in plain words. Keshav can search the web, use websites, do research, work on
+your files and speak its answers. You can watch each step in your browser.
 
+## Why it exists
+
+Most AI agents need a large model. With a small one they pick the wrong tool, lose track or make
+things up. Keshav is built so that a 1.7B model on a basic laptop can still do useful work, and a
+large model gets more freedom.
+
+## How it works
+
+The model makes small choices. Normal code does the rest.
+
+```mermaid
+flowchart LR
+    A[Your<br>message] --> B[Code lists<br>tools that fit]
+    B --> C[Model<br>picks one]
+    C --> D[Code<br>runs it]
+    D -->|more to do| B
+    D -->|done| E[Model writes<br>the answer]
+    E --> F[Code checks<br>names and dates]
 ```
-your message
-   │
-   ▼
- router  ── one short JSON call turns it into a plan of 1 to 3 jobs ───────┐
-   │       ("tell me about X and show 2 pictures" = lookup + images)       │
-   │                                                                      │
-   ├─ chat      answer from the model's own knowledge                     │
-   ├─ lookup    search → read the best pages → answer with [1][2] sources │
-   ├─ research  plan questions → search → read → notes → check → report   │
-   ├─ images    find and download real pictures                           │
-   ├─ shop      open the store, read real prices from the page            │
-   ├─ weather   real forecast from Open-Meteo (no key)                    │
-   └─ agent     tool loop for files, shell, screenshots, clicking around ◄┘
+
+- **Works the same with every model.** The model fills in one small JSON object. On qwen3:1.7b
+  this picked the right tool 20 out of 20 times. The model's built-in tool calling got 8 out of 20.
+- **Code handles what small models get wrong**, such as sums, ages, prices and file edits.
+- **You stay in control.** Keshav asks before it replaces a file, runs a command that could change
+  something, or clicks a button like Buy or Send.
+
+## What you can ask
+
+| You say | What happens |
+|---|---|
+| `who won the last fifa world cup` | Searches the web and shows its sources |
+| `open wikipedia, search alan turing and tell me when he was born` | Uses the site's own search box and reads the page |
+| `price of iphone 16 on amazon` | Reads live prices from the shop |
+| `search the weather in Delhi and save it to delhi.txt` | Gets the forecast, then writes the file |
+| `show me 2 pictures of red pandas` | Finds and shows them |
+| `/research solid state batteries` | Reads many sites and writes a report with sources |
+
+You can also write in Hindi, Hinglish, Spanish, French or German.
+
+## Quick start
+
+You need [Python 3.11](https://www.python.org/downloads/) and [Ollama](https://ollama.com).
+
+```powershell
+git clone https://github.com/prakharpd/Keshav.git
+cd Keshav
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m playwright install chromium
+ollama pull qwen3:1.7b
+python app.py
 ```
 
-Each job runs in turn and the answers are joined into ONE reply.
+Open http://localhost:5000 and say hello. All settings are optional and listed in
+[.env.example](.env.example).
 
-What the code (not the model) is responsible for: search results, page text, prices, file names,
-weather numbers, and the **Sources list with real links**. The model only writes sentences from
-the evidence it is handed, so it cannot invent a link or a price.
+## Choose a model
 
-### How research works
+Switch models at any time in the **Options** menu, then type `/check` to test the new one.
 
-Deep research follows the way a careful researcher works, in plain code that any model can run:
+| Where it runs | Providers |
+|---|---|
+| Your computer | Ollama, LM Studio, or any server that uses the OpenAI format |
+| Cloud | OpenAI, Anthropic, Gemini, Groq, OpenRouter, Hugging Face, Together, Mistral, DeepSeek |
 
-1. **Ask from several angles.** The model suggests questions. Code always adds a "what is the
-   criticism or the limits?" question.
-2. **Use different sites.** Pages are picked from different sites. Copies of Wikipedia count as one site.
-3. **Skip off-topic pages.** A page must really be about the topic before it gives any note.
-4. **Check weak answers.** A question answered by one site gets a second search for a second site.
-5. **Show disagreement.** If two sites give different numbers for the same thing, the report says so.
-6. **Honest report.** The model writes only the bottom line and the key findings. Code adds
-   "✔ 3 independent sites" or "⚠ one source only" badges, the sources with a kind label
-   (official, reference, news, general web), what was not found, and the method used.
+For a 4 GB graphics card, start with `qwen3:1.7b`. API keys you paste in the page are kept in
+memory only and are never saved.
 
-### Model sizes
+## Commands
 
-`backend/llm/profile.py` sorts the active model into **small / medium / large** (from the
-provider and the model name, e.g. `qwen3:1.7b` → small, `llama3:8b` → medium, any cloud API →
-large). The tier sets how much text is shown to the model, how many pages are read, how many
-tool steps are allowed and how big a research job is. Override with `MODEL_TIER=small|medium|large`.
+| Command | What it does |
+|---|---|
+| `/research <topic>` | Writes a report with sources |
+| `/undo` | Takes back the last message and restores changed files |
+| `/retry` | Answers the last message again |
+| `/remember <fact>` | Keeps a fact for every chat |
+| `/check` | Tests how well the current model picks tools |
+| `/help` | Shows all commands |
+
+## Voice
+
+- **Speaking:** put two files from the
+  [Kokoro release page](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0),
+  `kokoro-v1.0.onnx` and `voices-v1.0.bin`, in `support/voice_models/`. It runs on your computer.
+- **Listening:** click the microphone in Chrome or Edge. The browser sends your speech to an online
+  service to turn it into text.
+
+More in the [voice guide](docs/voice.md).
+
+## Add your own tools
+
+- **Skills:** add a folder with a `SKILL.md` file to `support/skills/` and call it with `/its-name`.
+  See [skills/compare](skills/compare/SKILL.md) for an example.
+- **MCP servers:** list them in `support/mcp.json`. They ask before they run.
+
+```json
+{"servers": {"notes": {"command": "npx", "args": ["-y", "some-mcp-server"]}}}
+```
 
 ## Project layout
 
 ```
-Open Claw Clone/
-├── app.py                  # run this: `python app.py`
-├── .env                    # model + provider settings
-├── requirements.txt
-├── support/                # browser profile, downloads, screenshots, voice cache (git-ignored)
-├── frontend/               # chat UI; server-sent events: thought / tool_call / answer / ...
-├── tests/                  # python -m unittest discover -s tests -t .
-├── legacy/                 # the old code, kept only for reference; nothing imports it
-└── backend/
-    ├── llm/                # one adapter per API style (Ollama, OpenAI-compatible, Anthropic, Gemini)
-    ├── web/                # search (ddgs → Bing → browser → Wikipedia), page reader, passage ranking
-    ├── agent/              # core.py (DesktopAgent), router_*.py (the plan), lookup_*, research_*, react_*
-    ├── browser/            # the Playwright browser: live picture (screencast), clicks, page reading
-    ├── mcp/                # tools for the agent loop: files, shell, web, screen, browser
-    ├── memory/             # conversation history
-    ├── voice_mode/         # Kokoro text-to-speech (optional)
-    └── flask_app/          # HTTP + SSE routes (routes_chat, routes_browser, ...)
+app.py          start here
+backend/
+  agent/        the loop, tool choices and answer checks
+  llm/          connections to model providers
+  tools/        one job per file
+  web/          search and page reading
+  research/     the research steps
+  browser/      the live browser
+frontend/       the chat page
+tests/          no internet or model needed
 ```
 
-The new code is written as one job per file, about 100 lines or less, so it is easy to read.
+Run the tests with `python -m unittest discover -s tests -t .`
 
-### The live browser panel
+## Good to know
 
-The picture of the page is a video. Chrome pushes a new JPEG each time the page changes
-(`Page.startScreencast`), the server sends them as an MJPEG stream (`/browser/stream`), and a
-plain `<img>` plays it. Clicks, scrolling and typing go back through `/browser/input`.
-Fast scrolling is added up on the server so the browser gets one wheel call, not hundreds.
-
-## Setup
-
-```powershell
-pip install -r requirements.txt
-python -m playwright install chromium
-ollama pull qwen3:1.7b        # or any model you like
-python app.py                 # then open http://localhost:5000
-```
-
-Switch models from the **Options** menu: pick a local Ollama model, or **other provider…**,
-choose the provider, type a model name if you want a non-default one, and paste an API key.
-Keys stay in the server's memory only; they are never written to disk. For a custom
-OpenAI-compatible server set `CUSTOM_LLM_BASE_URL` and `CUSTOM_LLM_MODEL` in `.env`.
-
-Turn on **research mode** (Options) to force the deep-research flow for the next message.
-
-## Honest limits
-
-- A 1.7B model on a laptop takes about **25–40 s per lookup** and **2–3 min for deep research**.
-  Most of that is reading pages.
-- Small models can still misread a page or fumble multi-step questions ("how old is the winning
-  captain" needs two searches). When the exact figure is not found, the answer says so instead of guessing.
-- Some sites stop automated readers with a bot check ("Verify you are human") or a 403. The harness
-  **never tries to get past those checks**. It skips the site, remembers it for 10 minutes, names it in the
-  answer, and uses other sites. If you want that site, open it in the browser panel, tick the box
-  yourself, and ask again.
-- Dates are checked by code: a date or a name in an answer must stand in the pages next to what the
-  sentence is about, or it is replaced by "(date not found in the pages)". For "the latest ..." questions
-  code sorts the dated lines of the pages itself, because small models often pick an old row.
-- The Anthropic and Gemini adapters are covered by request-shape tests but have not been run
-  against the live APIs. The Ollama and OpenAI-compatible adapters were run live.
-- Search uses free engines through the `ddgs` package and plain Bing. They can be rate-limited.
-- Dangerous shell commands and file deletes ask for your approval first.
-
-# Voice feature (Kokoro TTS)
-
-This is an **add-on**. If you skip it, the app runs exactly as
-it did before — the speaker button simply never appears.
-
-## What it does
-
-Reads the assistant's replies out loud using
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an 82M-parameter
-neural TTS model that runs on the CPU. No GPU, no internet, no account.
-
-## Setup — two steps
-
-### 1. Install the package
-
-```bash
-pip install kokoro-onnx
-```
-
-This pulls in `onnxruntime` and a bundled copy of espeak, so there is
-nothing else to install on Windows.
-
-### 2. Download the two model files
-
-They are **not** included with pip. Put both in `support/voice_models/`:
-
-| File | Size |
-|---|---|
-| `kokoro-v1.0.onnx` | ~310 MB |
-| `voices-v1.0.bin` | ~27 MB |
-
-Both come from the kokoro-onnx GitHub release page:
-<https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0>
-
-Your folder should end up looking like this:
-
-```
-Open Claw Clone/
-  app.py
-  backend/voice_mode/voice_tool.py
-  support/voice_models/
-    kokoro-v1.0.onnx
-    voices-v1.0.bin
-```
-
-Restart the app. The **voice** checkbox and voice picker appear in the
-top bar automatically.
-
-## How to use it
-
-- **voice checkbox** — when ticked, every new reply is spoken automatically.
-- **voice picker** — choose the voice. Both settings are remembered.
-- **🔊 button** — appears under every assistant reply. Click to hear it
-  again, click again to stop.
-
-## Voices included
-
-| Name | Description |
-|---|---|
-| `af_heart` | American female, warm (default) |
-| `af_bella` | American female, brighter |
-| `am_michael` | American male |
-| `bf_emma` | British female |
-| `bm_george` | British male |
-| `hf_alpha` | Hindi female |
-| `hm_omega` | Hindi male |
-
-Kokoro ships more voices than these — add them to the `VOICES` list in
-`backend/voice_mode/voice_config.py` if you want them.
-
-## How it is wired in
-
-| Piece | Where |
-|---|---|
-| Model config & voice list | `backend/voice_mode/voice_config.py` |
-| Text cleanup before speaking | `backend/voice_mode/text_cleaning.py` |
-| Loading Kokoro + synthesis | `backend/voice_mode/voice_tool.py` |
-| Server routes | `/voice/status` and `/speak` in `backend/flask_app/app.py` |
-| UI controls | `frontend/templates/index.html` |
-| Browser logic | the "Voice" section in `frontend/static/app.js` |
-| Styling | the "voice" block at the bottom of `frontend/static/style.css` |
-
-The import in `backend/flask_app/app.py` is inside a `try/except`. If Kokoro is missing,
-`VOICE_ENABLED` becomes `False`, `/voice/status` reports why, and the
-frontend hides the controls. Nothing else notices.
-
-## Things worth knowing
-
-- **First click is slow.** Loading the model takes a few seconds. Every
-  request after that is fast.
-- **Audio is cached.** The same text and voice produce the same file, so
-  replaying a message is instant. `support/voice_cache/` is cleared by **reset**.
-- **Long replies are trimmed.** `MAX_CHARS` in `backend/voice_mode/voice_config.py` is 1500.
-  A full research report would otherwise take several minutes to read
-  and would block the server the whole time.
-- **Markdown is stripped before speaking.** Without this it would read
-  image links out character by character. See `clean_for_speech()` in
-  `backend/voice_mode/text_cleaning.py`.
-- **The server is single-threaded** (`threaded=False` in `backend/flask_app/app.py`'s
-  `main()`, needed for Playwright). Synthesis blocks other requests while it runs. Fine
-  for one user, not for many.
-
-## Removing it
-
-Delete `backend/voice_mode/` and the `support/voice_models/` folder. The app keeps
-working — the controls just stop appearing.
-
----
-
-# Speech to text (the ears)
-
-Separate from Kokoro, and **nothing to install**. This uses the
-microphone support already built into Chrome and Edge, so it costs no
-disk space and no RAM.
-
-## Requirements
-
-- Chrome or Edge. Firefox has no speech recognition and the mic button
-  simply will not appear.
-- The page must be on `localhost` or `https`. `http://127.0.0.1:5000` is
-  fine — browsers treat localhost as secure.
-- You must allow microphone access when the browser asks. If you block
-  it by accident, click the padlock in the address bar and re-allow.
-
-## How to use it
-
-| Control | Where | What it does |
-|---|---|---|
-| 🎤 | next to Send | Click to talk. Click again to stop. |
-| **hands-free** | top bar | Keeps the conversation going by itself |
-| **language** | top bar | `en-IN`, `en-US`, `en-GB` or `hi-IN` |
-
-Your words appear in the message box as you speak. When you stop
-talking, the message sends by itself.
-
-## Hands-free mode
-
-This is the part that makes it a real conversation:
-
-```
-you speak -> it sends -> assistant replies -> Kokoro speaks it
-     ^                                                |
-     +------------- mic opens again -----------------+
-```
-
-Tick **hands-free** and **voice** together and you can talk without
-touching the keyboard.
-
-The microphone is deliberately kept shut while:
-
-- the assistant is speaking (otherwise it hears itself and answers its
-  own voice in a loop)
-- a reply is still being worked on
-- you start typing instead
-
-## Changing the language
-
-Pick it in the top bar — the choice is remembered. To add more options,
-edit the `<select id="mic-lang">` list in `frontend/templates/index.html`. Any
-BCP-47 tag Chrome supports works, for example `mr-IN` or `ta-IN`.
-
-## Files
-
-| Piece | Where |
-|---|---|
-| All the mic logic | `frontend/static/mic.js` (its own file) |
-| Mic button + controls | `frontend/templates/index.html` |
-| Styling | the "microphone" block in `frontend/static/style.css` |
-
-`mic.js` loads **after** `app.js` because it calls `sendMessage()` from
-it. If you reorder the script tags, the mic stops working.
-
-## Removing it
-
-Delete `frontend/static/mic.js` and its `<script>` tag in `index.html`. Typing
-still works exactly as before.
-
-## Things worth knowing
-
-- **Recognition is not offline.** Chrome sends the audio to Google's
-  servers. Kokoro (the speaking half) is fully local, but the listening
-  half needs internet. You already need internet for the cloud model, so
-  in practice this costs you nothing.
-- **One sentence at a time.** `continuous = false` in `mic.js`, which
-  means the browser handles the "has he stopped talking" problem for
-  you. Set it to `true` for longer dictation.
-- **Accents.** `en-IN` handles Indian English noticeably better than
-  `en-US`. That is the default.
-
-## Licences
-
-- `kokoro-onnx` — MIT
-- Kokoro-82M model — Apache 2.0
-- Speech recognition — built into the browser, nothing to licence
+- **Speed:** on a GTX 1650 laptop, a web question takes about 15 to 45 seconds with a small model.
+  Research takes about 2 minutes.
+- **Mistakes:** small models can still misread a page, so check the sources for anything important.
+- **Bot checks:** Keshav does not solve "Verify you are human" pages. It uses another site or waits
+  for you to tick the box. The browser does still load `playwright-stealth`, which makes it look
+  less automated.
+- **Tested so far:** real chats ran on local models from 0.6B to 8B. Cloud providers are tested
+  against a fake server only, not the live services.

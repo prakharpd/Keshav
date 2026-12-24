@@ -1,5 +1,6 @@
 """
-Chat routes: send a message, stream the agent's work, approve a tool, reset.
+Chat routes: send a message, stream the agent's work, approve a step or
+continue after a human check, stop, reset.
 """
 
 import json
@@ -7,10 +8,9 @@ import threading
 
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 
-from backend.agent.agent_loop import ask_assistant, ask_assistant_events, resume_assistant_events
+from backend.agent import assistant
 from backend.browser import browser_close
 from backend.flask_app.routes_voice import clear_voice_cache
-from backend.memory.conversation_memory import clear as clear_history
 
 chat = Blueprint("chat", __name__)
 turn_lock = threading.Lock()  # the agent works on one message at a time
@@ -38,10 +38,6 @@ def stream_events(make_events):
     return Response(stream_with_context(generate()), mimetype="text/event-stream", headers=headers)
 
 
-def clean_mode(data):
-    return (data.get("mode") or "").strip().lower()  # "research" forces deep research
-
-
 @chat.route("/chat/stream", methods=["POST"])
 def chat_stream():
     data = request.get_json(silent=True)
@@ -50,37 +46,28 @@ def chat_stream():
     message = (data.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Empty message"}), 400
-    return stream_events(lambda: ask_assistant_events(message, clean_mode(data)))
+    mode = (data.get("mode") or "").strip().lower()  # "research" forces deep research
+    return stream_events(lambda: assistant.handle(message, mode))
 
 
 @chat.route("/chat/resume", methods=["POST"])
 def chat_resume():
-    """Carries on after the person approves or rejects a risky tool."""
+    """Carries on after the person approves a step, or has done a human check."""
     approved = bool((request.get_json(silent=True) or {}).get("approved"))
-    return stream_events(lambda: resume_assistant_events(approved))
+    return stream_events(lambda: assistant.resume(approved))
 
 
-@chat.route("/chat", methods=["POST"])
-def chat_once():
-    """Same as /chat/stream, but waits and sends one reply."""
-    data = request.get_json(silent=True)
-    message = ((data or {}).get("message") or "").strip()
-    if not message:
-        return jsonify({"error": "Empty message"}), 400
-    if not turn_lock.acquire(blocking=False):
-        return jsonify({"error": BUSY}), 429
-    try:
-        return jsonify({"reply": ask_assistant(message, clean_mode(data))})
-    except Exception as error:
-        return jsonify({"error": str(error)}), 500
-    finally:
-        turn_lock.release()
+@chat.route("/chat/stop", methods=["POST"])
+def chat_stop():
+    assistant.stop()
+    return jsonify({"status": "ok"})
 
 
 @chat.route("/reset", methods=["POST"])
 def reset():
     """Forgets the conversation and closes the browser."""
-    clear_history()
+    assistant.stop()
+    assistant.reset()
     try:
         browser_close()
     except Exception as error:

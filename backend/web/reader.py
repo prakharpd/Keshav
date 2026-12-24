@@ -8,6 +8,7 @@ HTTP is used. Only the main article text is kept, not menus or ads.
 
 import re
 from dataclasses import dataclass
+from html import unescape
 
 import requests
 
@@ -15,10 +16,9 @@ from backend.web.blocked import BOT_CHECK_ERROR, block_for, block_reason, bot_ch
 from backend.web.html_text import MAX_PAGE_CHARS, extract_text
 from backend.web.text import clean_ws, host_of
 
-_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-)
+# says honestly what it is, and asks for markdown where a site can give it
+_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; KeshavAssistant/3.0)",
+            "Accept": "text/markdown, text/html;q=0.9, */*;q=0.5"}
 _SKIP_EXT = (".zip", ".exe", ".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".dmg")
 
 
@@ -53,7 +53,7 @@ def _read_with_browser(url: str, timeout_ms: int) -> Page:
 
 def _read_with_http(url: str, timeout: int) -> Page:
     try:
-        response = requests.get(url, headers={"User-Agent": _UA}, timeout=timeout)
+        response = requests.get(url, headers=_HEADERS, timeout=timeout)
     except requests.RequestException as exc:
         return Page(url, ok=False, error=exc.__class__.__name__, via="http")
     if not response.ok:
@@ -65,7 +65,7 @@ def _read_with_http(url: str, timeout: int) -> Page:
         response.encoding = response.apparent_encoding or "utf-8"
     body = response.text
     title_match = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
-    title = clean_ws(title_match.group(1)) if title_match else ""
+    title = clean_ws(unescape(title_match.group(1))) if title_match else ""
     text = extract_text(body, url) if "html" in ctype else body[:MAX_PAGE_CHARS]
     if bot_check_in(title, text):
         return Page(url, title, "", False, BOT_CHECK_ERROR, "http")

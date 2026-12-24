@@ -1,7 +1,7 @@
 """
 Web search that actually returns results.
 
-Order tried: the `ddgs` package → Bing over plain HTTP (redirect links are
+Order tried: any search service set up in .env (engine_api.py) → the `ddgs` package → Bing over plain HTTP (redirect links are
 unwrapped) → the real browser on Bing → Wikipedia. The first engine whose
 results match the question wins. If none match well, the least-bad set is
 used. Every engine returns the same Hit.
@@ -9,6 +9,7 @@ used. Every engine returns the same Hit.
 
 import time
 
+from backend.web.engine_api import chosen_services
 from backend.web.engine_bing import from_bing, from_browser_bing
 from backend.web.engine_other import from_ddgs, from_wikipedia
 from backend.web.hit import Hit, acceptable
@@ -52,7 +53,7 @@ def search(query: str, limit: int = 8) -> tuple[list[Hit], str]:
     errors: list[str] = []
     fallback: list[Hit] = []
     fallback_score = -1.0
-    for name, engine in ENGINES:
+    for name, engine in chosen_services() + ENGINES:
         try:
             hits = filter_hits(engine(query), limit)
         except Exception as exc:  # one engine failing must never stop the others

@@ -1,6 +1,6 @@
 import unittest
 
-from backend.agent.shop_reply import build_shop_reply
+from backend.web.shop_reply import build_shop_reply
 from backend.browser.shop_page import extract_shop_products, format_shop_listings, parse_shop_listings
 from backend.browser.shop_parse import normalize_product
 

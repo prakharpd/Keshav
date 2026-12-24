@@ -6,6 +6,7 @@ const emptyState = document.getElementById("empty-state");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
 const resetBtn = document.getElementById("reset-btn");
+const stopBtn = document.getElementById("stop-btn");
 const researchToggle = document.getElementById("research-toggle");
 const statusDot = document.getElementById("status-dot");
 const statusText = document.getElementById("status-text");

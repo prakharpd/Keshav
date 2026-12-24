@@ -2,7 +2,7 @@
 The one shared browser. It starts the first time something needs it.
 """
 
-from backend.agent import config
+from backend import config
 from backend.browser.session import BrowserSession
 from backend.browser.worker import run_in_browser
 

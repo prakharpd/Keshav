@@ -1,39 +1,32 @@
-"""A pretend model for tests: it returns the replies we give it, in order."""
+"""A model that answers from a script, so the tests need no model server."""
 
-import json
-
-from backend.agent.common import Turn
-from backend.llm.base import LLM
-from backend.llm.profile import get_profile
+from backend.agent.session import Session
+from backend.agent.turn import Turn
+from backend.llm.limits import TIERS
 
 
-class ScriptedLLM(LLM):
-    """A dict reply is returned as JSON text."""
+class FakeLLM:
+    def __init__(self, choices=(), writes=(), tier="small"):
+        self.choices, self.writes = list(choices), list(writes)
+        self.limits = TIERS[tier]
+        self.seen = []  # every list of messages it was sent
 
-    provider = "fake"
+    def choose(self, messages, schema, max_tokens=300):
+        self.seen.append(messages)
+        return self.choices.pop(0)
 
-    def __init__(self, replies):
-        super().__init__(model="fake")
-        self.replies = list(replies)
-        self.prompts = []
+    def write(self, messages, max_tokens=0):
+        self.seen.append(messages)
+        return self.writes.pop(0)
 
-    def _complete(self, messages, *, temperature, max_tokens, json_schema, stop=None):
-        self.prompts.append(messages)
-        reply = self.replies.pop(0) if self.replies else ""
-        return json.dumps(reply) if isinstance(reply, dict) else reply
-
-
-def make_turn(llm, message, history=None, today=None):
-    turn = Turn(message=message, history=history or [], llm=llm, profile=get_profile("ollama", "qwen3:1.7b"))
-    if today:
-        turn.today = today
-    return turn
+    def stream(self, messages, max_tokens=0):
+        yield self.write(messages)
 
 
-def job(mode, query="", count=0, store="", ask=""):
-    """One job of the model's plan."""
-    return {"mode": mode, "ask": ask, "query": query, "store": store, "count": count}
+def make_turn(llm=None, message="hello", session=None):
+    return Turn(message, session or Session(path=None), llm or FakeLLM())
 
 
-def plan(*jobs):
-    return {"steps": list(jobs)}
+def pick(tool, request="", text=""):
+    """What the model says when it chooses a tool."""
+    return {"request": request, "tool": tool, "input": text}

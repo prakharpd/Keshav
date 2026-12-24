@@ -6,7 +6,6 @@ waiting for the page to be usable, and noticing "are you a robot?" walls.
 import time
 from urllib.parse import urlparse
 
-from backend.browser.page_text import query_from_url
 
 COOLDOWN_SECONDS = 2  # pause between visits to the same site
 NO_COOLDOWN = ("duckduckgo", "bing")  # search engines do not mind
@@ -49,7 +48,6 @@ def open_url(session, url):
             # sites it never finishes.
             session.page.goto(url, timeout=OPEN_TIMEOUT_MS, wait_until="domcontentloaded")
             settle(session.page)
-            session.seek_query = query_from_url(url) or session.seek_query
             title = session.page.title()
             if any(word in title.lower() for word in BOT_WALL_TITLES):
                 return f"Blocked: {url!r} showed a bot check page ({title!r}). Try a different source."
@@ -72,5 +70,4 @@ def fetch_html(session, url, timeout_ms=15000):
         timed_out = True  # a slow site. What loaded so far may be enough
     settle(page)
     session.wait(300)  # let late scripts fill the page
-    session.seek_query = query_from_url(url) or session.seek_query
     return {"ok": True, "partial": timed_out, "url": page.url, "title": page.title(), "html": page.content()}
