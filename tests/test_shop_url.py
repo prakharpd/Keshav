@@ -1,7 +1,7 @@
 import unittest
 
-from backend.agent.browse_targets import shop_search_url
-from backend.agent.shop_words import product_query, wants_price_sort
+from backend.web.shop_urls import shop_search_url
+from backend.web.shop_words import product_query, wants_price_sort
 
 
 class TestShopUrl(unittest.TestCase):

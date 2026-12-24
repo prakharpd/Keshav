@@ -1,17 +1,4 @@
-"""Model adapters. Use get_llm() to get whichever model the UI selected."""
+"""Model adapters. get_llm() gives whichever model is selected right now."""
 
-from backend.llm.base import LLM, LLMError
-from backend.llm.think import parse_json, strip_think
-from backend.llm.profile import Profile, get_profile
-from backend.llm.registry import active_profile, get_llm
-
-__all__ = [
-    "LLM",
-    "LLMError",
-    "Profile",
-    "active_profile",
-    "get_llm",
-    "get_profile",
-    "parse_json",
-    "strip_think",
-]
+from backend.llm.http import LLMError
+from backend.llm.registry import get_llm

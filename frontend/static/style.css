@@ -752,6 +752,41 @@ body {
   margin-bottom: 4px;
 }
 
+.live-answer {
+  white-space: pre-wrap;
+  margin-bottom: 8px;
+}
+
+.live-answer:empty {
+  display: none;
+}
+
+.bubble pre.code {
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.md-table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.md-table th,
+.md-table td {
+  border: 1px solid var(--border);
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
 .bubble--approval {
   border-left-color: var(--danger);
 }
@@ -888,6 +923,7 @@ body {
 
 .composer__input {
   flex: 1;
+  min-width: 0; /* lets the box shrink when the browser panel is open */
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;

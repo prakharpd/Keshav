@@ -1,86 +1,37 @@
 """
-The list of providers the app knows about. Pure data, no logic.
+The providers the app knows about. Only data.
 
-kind:
-  ollama  - local Ollama server (also its :cloud models)
-  openai  - anything that speaks the OpenAI chat API (needs base_url)
-  anthropic / gemini - their own APIs
-needs_key: False means a key is optional (local servers).
-default_model: used when the user does not pick one. "" means the user must type one.
+kind: ollama (local server), openai (anything with the OpenAI chat API),
+anthropic or gemini. needs_key False means a key is optional.
+An empty default_model means the person must type one.
 """
-
-from __future__ import annotations
 
 import os
 
-PROVIDERS: dict[str, dict] = {
-    "ollama": {"kind": "ollama", "needs_key": False, "default_model": ""},
-    "openai": {
-        "kind": "openai",
-        "base_url": "https://api.openai.com/v1",
-        "needs_key": True,
-        "default_model": "gpt-5-mini",
-    },
-    "groq": {
-        "kind": "openai",
-        "base_url": "https://api.groq.com/openai/v1",
-        "needs_key": True,
-        "default_model": "openai/gpt-oss-20b",
-    },
-    "anthropic": {
-        "kind": "anthropic",
-        "needs_key": True,
-        "default_model": "claude-haiku-5-5",
-    },
-    "gemini": {
-        "kind": "gemini",
-        "needs_key": True,
-        "default_model": "gemini-3.5-flash",
-    },
-    "openrouter": {
-        "kind": "openai",
-        "base_url": "https://openrouter.ai/api/v1",
-        "needs_key": True,
-        "default_model": "openai/gpt-oss-20b",
-    },
-    "huggingface": {
-        "kind": "openai",
-        "base_url": "https://router.huggingface.co/v1",
-        "needs_key": True,
-        "default_model": "openai/gpt-oss-20b",
-    },
-    "together": {
-        "kind": "openai",
-        "base_url": "https://api.together.xyz/v1",
-        "needs_key": True,
-        "default_model": "",
-    },
-    "mistral": {
-        "kind": "openai",
-        "base_url": "https://api.mistral.ai/v1",
-        "needs_key": True,
-        "default_model": "mistral-small-latest",
-    },
-    "deepseek": {
-        "kind": "openai",
-        "base_url": "https://api.deepseek.com/v1",
-        "needs_key": True,
-        "default_model": "deepseek-chat",
-    },
-    "lmstudio": {
-        "kind": "openai",
-        "base_url": "http://localhost:1234/v1",
-        "needs_key": False,
-        "default_model": "",
-    },
-    # Your own server: set CUSTOM_LLM_BASE_URL (e.g. http://localhost:8000/v1) in .env.
-    "custom": {
-        "kind": "openai",
-        "base_url": os.environ.get("CUSTOM_LLM_BASE_URL", ""),
-        "needs_key": False,
-        "default_model": os.environ.get("CUSTOM_LLM_MODEL", ""),
-    },
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def entry(kind, base_url="", needs_key=True, default_model=""):
+    return {"kind": kind, "base_url": base_url, "needs_key": needs_key, "default_model": default_model}
+
+
+PROVIDERS = {
+    "ollama": entry("ollama", needs_key=False),
+    "openai": entry("openai", "https://api.openai.com/v1", default_model="gpt-5-mini"),
+    "anthropic": entry("anthropic", os.environ.get("ANTHROPIC_BASE_URL", ""), default_model="claude-haiku-5-5"),
+    "gemini": entry("gemini", default_model="gemini-3.5-flash"),
+    "groq": entry("openai", "https://api.groq.com/openai/v1", default_model="openai/gpt-oss-20b"),
+    "openrouter": entry("openai", "https://openrouter.ai/api/v1", default_model="openai/gpt-oss-20b"),
+    "huggingface": entry("openai", "https://router.huggingface.co/v1", default_model="openai/gpt-oss-20b"),
+    "together": entry("openai", "https://api.together.xyz/v1"),
+    "mistral": entry("openai", "https://api.mistral.ai/v1", default_model="mistral-small-latest"),
+    "deepseek": entry("openai", "https://api.deepseek.com/v1", default_model="deepseek-chat"),
+    "lmstudio": entry("openai", "http://localhost:1234/v1", needs_key=False),
+    # your own server: CUSTOM_LLM_BASE_URL (for example http://localhost:8000/v1) in .env
+    "custom": entry("openai", os.environ.get("CUSTOM_LLM_BASE_URL", ""), needs_key=False,
+                    default_model=os.environ.get("CUSTOM_LLM_MODEL", "")),
 }
 
-LOCAL_PROVIDER = "ollama"
-CLOUD_PROVIDERS = [name for name in PROVIDERS if name != LOCAL_PROVIDER]
+CLOUD_PROVIDERS = [name for name in PROVIDERS if name != "ollama"]

@@ -17,10 +17,11 @@ function postJson(url, body) {
   });
 }
 
-function showResult({ answer, pendingApproval }) {
+function showResult({ answer, pendingApproval, needsPerson }) {
   removeThinkingIndicator();
-  if (pendingApproval) {
-    addApprovalCard(pendingApproval);
+  if (pendingApproval || needsPerson) {
+    if (pendingApproval) addApprovalCard(pendingApproval);
+    else addHumanCard(needsPerson);
     document.dispatchEvent(new CustomEvent("assistant-done-speaking"));
   } else if (answer) {
     finishAssistantReply(answer);
@@ -43,11 +44,13 @@ function showFailure(err) {
 
 async function runStream(request) {
   input.disabled = true;
+  stopBtn.hidden = false;
   try {
     showResult(await consumeSse(await request()));
   } catch (err) {
     showFailure(err);
   } finally {
+    stopBtn.hidden = true;
     input.disabled = false;
     input.focus();
   }
@@ -63,6 +66,6 @@ function sendMessage(message) {
 
 function resumePending(approved) {
   addThinkingIndicator(false);
-  setTraceStatus(approved ? "Running approved tool…" : "Cancelled.");
+  setTraceStatus(approved ? "Continuing…" : "Skipping…");
   return runStream(() => postJson("/chat/resume", { approved }));
 }

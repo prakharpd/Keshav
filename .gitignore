@@ -20,6 +20,15 @@ support/
 .vscode/
 .idea/
 
+# AI tools (no slash at the end, so both a file and a folder with this name match)
+.claude
+.cursor
+
+# Pictures
+*.jpeg
+*.jpg
+*.png
+
 # OS
 .DS_Store
 Thumbs.db

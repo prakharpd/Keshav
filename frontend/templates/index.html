@@ -47,8 +47,8 @@
       <div id="empty-state" class="empty-state">
         <p class="empty-state__lead">No messages yet.</p>
         <p class="empty-state__sub">
-          Local desktop agent — files, shell, web, and browser tools
-          on your machine via Ollama. Ask something to get started.
+          Ask anything. I can search and read the web, research a topic,
+          and work with your files. Type /help for commands.
         </p>
       </div>
     </main>
@@ -65,6 +65,7 @@
       />
       <button type="button" id="mic-btn" class="mic-btn" title="Speak your message" hidden>🎤</button>
       <button type="submit" class="btn-primary">Send</button>
+      <button type="button" id="stop-btn" class="mic-btn" title="Stop" hidden>■</button>
 
       <!-- Everything that used to live in the status bar now lives here,
            behind the ">" button — same elements, same ids, just moved so
@@ -170,6 +171,7 @@
   <script src="{{ url_for('static', filename='js/options_menu.js') }}"></script>
   <script src="{{ url_for('static', filename='js/messages.js') }}"></script>
   <script src="{{ url_for('static', filename='js/trace.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/cards.js') }}"></script>
   <script src="{{ url_for('static', filename='js/stream.js') }}"></script>
   <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>

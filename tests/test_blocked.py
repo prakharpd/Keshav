@@ -1,86 +1,73 @@
-"""Bot checks and blocks: noticed, skipped, remembered, explained. Never bypassed."""
+"""Bot checks and blocks: noticed, skipped, remembered for a while, never bypassed."""
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from backend.agent.lookup_pages import read_pages
-from backend.agent.research import nothing_found
-from backend.agent.source_book import SourceBook
 from backend.web import blocked
-from backend.web.hit import Hit
 from backend.web.reader import Page, read_url
 
-CLOUDFLARE = (
-    "www.jaacap.org Performing security verification This website uses a security service to protect "
-    "against malicious bots. This page is displayed while the website verifies you are not a bot. "
-    "Verify you are human Ray ID: a6e8bfac0b15ff72 Performance and Security by Cloudflare"
-)
+CHECK_PAGE = ("www.journal.example Performing security verification. This website uses a security service to protect "
+              "against malicious bots. Verify you are human")
+ARTICLE = "<p>" + "Tom &amp; Jerry chase each other through the house. " * 9 + "</p>"
+
+
+def reply(body, status=200):
+    page = f"<html><head><title>Tom &amp; Jerry&#8217;s page</title></head><body><article>{body}</article></body></html>"
+    return MagicMock(ok=status < 400, status_code=status, text=page, encoding="utf-8", url="https://a.example/x",
+                     headers={"content-type": "text/html"})
 
 
 class Fresh(unittest.TestCase):
     def setUp(self):
         blocked.blocked.clear()
+        self.addCleanup(blocked.blocked.clear)
 
 
 class TestNoticing(Fresh):
-    def test_the_cloudflare_page_of_the_bug_is_a_bot_check(self):
-        self.assertTrue(blocked.bot_check_in("jaacap.org", CLOUDFLARE))
+    def test_a_check_page_is_noticed(self):
+        self.assertTrue(blocked.bot_check_in("journal.example", CHECK_PAGE))
+        self.assertTrue(blocked.bot_check_in("Just a moment...", ""))
 
-    def test_a_long_article_that_mentions_captcha_is_not(self):
+    def test_an_article_about_captchas_is_not_a_check(self):
         self.assertFalse(blocked.bot_check_in("How a captcha works", "A captcha is a test. " * 300))
 
-    def test_errors_in_plain_words(self):
+    def test_the_reason_in_plain_words(self):
         self.assertIn("verify I am human", blocked.block_reason(blocked.BOT_CHECK_ERROR))
         self.assertIn("403", blocked.block_reason("HTTP 403"))
-        self.assertEqual(blocked.block_reason("too little text"), "")
+        self.assertEqual(blocked.block_reason("The page had no readable text."), "")
 
 
-class TestMemory(Fresh):
-    def test_a_blocked_site_is_remembered_for_a_while_then_forgotten(self):
-        blocked.remember_block("a.com", "blocks automated readers")
-        self.assertTrue(blocked.block_for("a.com"))
+class TestRemembering(Fresh):
+    def test_a_site_is_left_alone_for_a_while(self):
+        blocked.remember_block("a.example", "blocks automated readers")
+        self.assertTrue(blocked.block_for("a.example"))
         with patch("backend.web.blocked.time.time", return_value=10**10):
-            self.assertEqual(blocked.block_for("a.com"), "")
+            self.assertEqual(blocked.block_for("a.example"), "")
 
-    def test_the_person_solving_the_check_clears_it(self):
-        blocked.remember_block("a.com", "asked to verify I am human")
-        blocked.forget_block("a.com")
-        self.assertEqual(blocked.block_for("a.com"), "")
+    def test_after_you_ticked_the_box_it_is_tried_again(self):
+        blocked.remember_block("a.example", "asked to verify I am human")
+        blocked.forget_block("a.example")
+        self.assertEqual(blocked.block_for("a.example"), "")
+
+    @patch("backend.web.reader._read_with_http", return_value=Page("https://a.example/x", ok=False, error="HTTP 403"))
+    @patch("backend.web.reader._read_with_browser")
+    def test_the_same_site_is_not_knocked_on_twice(self, browser, _http):
+        browser.return_value = Page("https://a.example/x", ok=False, error=blocked.BOT_CHECK_ERROR)
+        self.assertEqual(read_url("https://a.example/x").error, blocked.BOT_CHECK_ERROR)
+        self.assertEqual(read_url("https://a.example/other").via, "skipped")
+        self.assertEqual(browser.call_count, 1)
 
 
 class TestReading(Fresh):
-    @patch("backend.web.reader._read_with_http", return_value=Page("https://a.com/x", ok=False, error="HTTP 403", via="http"))
-    @patch("backend.web.reader._read_with_browser")
-    def test_a_bot_check_is_reported_and_the_site_is_not_knocked_on_again(self, browser, http):
-        browser.return_value = Page("https://a.com/x", ok=False, error=blocked.BOT_CHECK_ERROR, via="browser")
-        first = read_url("https://a.com/x")
-        self.assertEqual(first.error, blocked.BOT_CHECK_ERROR)  # not the less useful "HTTP 403"
-        second = read_url("https://a.com/other")
-        self.assertEqual(second.via, "skipped")
-        self.assertEqual(browser.call_count, 1)
+    def test_codes_in_a_title_become_letters(self):
+        with patch("backend.web.reader.requests.get", return_value=reply(ARTICLE)):
+            page = read_url("https://a.example/x", use_browser=False)
+        self.assertEqual((page.ok, page.title), (True, "Tom & Jerry’s page"))
 
-    @patch("backend.agent.lookup_pages.read_url")
-    def test_pages_of_a_blocked_site_are_skipped_and_counted(self, read):
-        blocked.remember_block("a.com", "blocks automated readers (HTTP 403)")
-        read.return_value = Page("https://b.com/y", "B", "text " * 200, ok=True)
-        book = SourceBook()
-        hits = [Hit("A", "https://a.com/x"), Hit("B", "https://b.com/y")]
-        list(read_pages(hits, book, 2, set(), min_chars=50))
-        self.assertEqual(len(book), 1)
-        self.assertEqual(book.blocked, ["a.com"])
-        self.assertEqual(read.call_count, 1)
-
-
-class TestTellingTheUser(Fresh):
-    def test_nothing_found_names_the_sites_and_does_not_promise_to_get_past_them(self):
-        book = SourceBook()
-        book.blocked = ["jaacap.org", "tandfonline.com", "jaacap.org"]
-        text = nothing_found(book)
-        self.assertIn("jaacap.org, tandfonline.com", text)
-        self.assertIn("do not try to get past", text)
-
-    def test_nothing_found_without_blocks_keeps_the_old_advice(self):
-        self.assertIn("more specific topic", nothing_found(SourceBook()))
+    def test_a_refused_page_is_not_shown_as_an_answer(self):
+        with patch("backend.web.reader.requests.get", return_value=reply(ARTICLE, status=403)):
+            page = read_url("https://a.example/x", use_browser=False)
+        self.assertEqual((page.ok, page.text), (False, ""))
 
 
 if __name__ == "__main__":

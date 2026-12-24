@@ -1,6 +1,6 @@
 import unittest
 
-from backend.agent.shop_reply import build_shop_reply
+from backend.web.shop_reply import build_shop_reply
 from backend.browser.shop_page import format_shop_listings
 
 
@@ -21,7 +21,7 @@ class TestShopReplyText(unittest.TestCase):
             ],
             store="Amazon",
         )
-        self.assertIn("Lowest prices for **laptop** on Amazon", text)
+        self.assertIn("Prices for **laptop** on Amazon", text)
         self.assertIn("**1. Neopticon BrowseBook 15.6\" FHD IPS Laptop**", text)
         self.assertIn("Celeron N4020", text)
         self.assertIn("**₹14,999**", text)

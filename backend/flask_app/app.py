@@ -10,7 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, render_template, send_from_directory
 
-from backend.agent import config
+from backend import config
 from backend.flask_app.routes_browser import browser
 from backend.flask_app.routes_chat import chat
 from backend.flask_app.routes_models import models

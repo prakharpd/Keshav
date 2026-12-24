@@ -14,11 +14,6 @@ from backend.browser.worker import send_to_browser
 from backend.web.blocked import forget_block
 from backend.web.text import host_of
 
-# tools whose result the chat page shows in the live view
-BROWSER_TOOLS = frozenset(
-    {"open_page", "snapshot_page", "click_element", "type_text", "press_enter",
-     "download_item", "read_page", "list_links", "close_browser"}
-)
 INPUT_ACTIONS = {"click", "dblclick", "type", "paste", "key", "back", "forward", "reload"}
 NO_PAGE = {"ok": False, "error": "No page is open yet. Type a URL or ask the assistant."}
 
@@ -37,13 +32,10 @@ def panel_state():
     }
 
 
-def browser_frame_event(tool_name=None):
-    """The event the chat stream sends after a browser tool, or None for other tools."""
-    if tool_name == "close_browser":
-        return {"type": "browser_frame", "closed": True}
-    if tool_name and tool_name not in BROWSER_TOOLS:
-        return None
-    return panel_state()
+def page_address():
+    """The address of the page in the live view, or "" when none is open."""
+    address = (panel_state() or {}).get("url") or ""
+    return address if address.startswith("http") else ""
 
 
 def browser_state():

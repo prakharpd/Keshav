@@ -13,6 +13,8 @@ _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _THINK_OPEN_TAIL = re.compile(r"<think>.*\Z", re.DOTALL | re.IGNORECASE)
 
 _THINK_TAG = re.compile(r"</?think>", re.IGNORECASE)
+# qwen3's on/off switch, which small models like to repeat
+_SWITCH = re.compile(r"(?<![\w.])/(no_)?think\b", re.IGNORECASE)
 
 
 def strip_think(text: str) -> str:
@@ -20,7 +22,7 @@ def strip_think(text: str) -> str:
     cleaned = _THINK_BLOCK.sub("", text or "")
     cleaned = _THINK_OPEN_TAIL.sub("", cleaned)
     cleaned = _THINK_TAG.sub("", cleaned)
-    return cleaned.strip()
+    return _SWITCH.sub("", cleaned).strip()
 
 
 def parse_json(text: str) -> Any:
