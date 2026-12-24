@@ -16,10 +16,11 @@
 <body>
   <div class="app-layout">
 
-    <aside class="image-panel collapsed" id="image-panel">
-      <div class="image-panel__header">
-        <span class="image-panel__header-text mono">images</span>
-        <button type="button" class="image-panel__collapse-btn" id="image-panel-collapse-btn" title="Collapse">✕</button>
+    <aside class="image-panel collapsed" id="image-panel" title="Click to expand">
+      <div class="resize-handle" id="image-resize" data-panel="image" title="Drag to resize"></div>
+      <div class="image-panel__header" id="image-panel-header">
+        <button type="button" class="image-panel__header-text mono" id="image-panel-toggle" title="Minimize">images</button>
+        <button type="button" class="image-panel__collapse-btn" id="image-panel-collapse-btn" title="Minimize">−</button>
       </div>
       <div id="image-panel-body" class="image-panel__body">
         <p class="image-panel__empty">No images yet.</p>
@@ -46,8 +47,8 @@
       <div id="empty-state" class="empty-state">
         <p class="empty-state__lead">No messages yet.</p>
         <p class="empty-state__sub">
-          Everything below runs on your own machine through Ollama.
-          Ask something to get started.
+          Local desktop agent — files, shell, web, and browser tools
+          on your machine via Ollama. Ask something to get started.
         </p>
       </div>
     </main>
@@ -115,7 +116,15 @@
             <option value="groq">Groq</option>
             <option value="gemini">Gemini</option>
             <option value="anthropic">Anthropic</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="huggingface">Hugging Face</option>
+            <option value="together">Together</option>
+            <option value="mistral">Mistral</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="lmstudio" data-keyless="1">LM Studio (local)</option>
+            <option value="custom" data-keyless="1">Custom server (.env)</option>
           </select>
+          <input type="text" id="provider-model-input" class="voice-picker mono" placeholder="model name (optional)" autocomplete="off" />
           <input type="password" id="provider-key-input" class="voice-picker mono" placeholder="API key" autocomplete="off" />
           <button type="button" id="provider-connect-btn" class="options-menu__reset mono">use this key</button>
         </div>
@@ -127,10 +136,44 @@
 
     </div>
 
+    <aside class="browser-panel collapsed" id="browser-panel" title="Click to expand">
+      <div class="resize-handle" id="browser-resize" data-panel="browser" title="Drag to resize"></div>
+      <div class="browser-panel__header" id="browser-panel-header">
+        <button type="button" class="browser-panel__header-text mono" id="browser-panel-toggle" title="Minimize">browser</button>
+        <button type="button" class="browser-panel__icon-btn" id="browser-back" title="Back">←</button>
+        <button type="button" class="browser-panel__icon-btn" id="browser-forward" title="Forward">→</button>
+        <button type="button" class="browser-panel__icon-btn" id="browser-reload" title="Reload">↻</button>
+        <form id="browser-url-form" class="browser-panel__url-form" autocomplete="off">
+          <input id="browser-panel-url" class="browser-panel__url mono" type="text" placeholder="Search or enter address" spellcheck="false" />
+        </form>
+        <button type="button" class="browser-panel__collapse-btn" id="browser-panel-collapse-btn" title="Minimize">−</button>
+      </div>
+      <div class="browser-panel__body" id="browser-panel-body" tabindex="0">
+        <p class="browser-panel__empty" id="browser-panel-empty">Idle — type a URL above, or ask the assistant. You can click, scroll, and type in the page.</p>
+        <img id="browser-panel-frame" class="browser-panel__frame" alt="Live browser" hidden draggable="false" />
+      </div>
+    </aside>
+
   </div>
 
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
-  <!-- must come after app.js: mic.js calls sendMessage() from it -->
+  <!-- Small scripts, one job each. The order matters: later ones use names from earlier ones. -->
+  <script src="{{ url_for('static', filename='js/elements.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/status.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/models.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/markdown.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/image_panel.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/panels.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/browser_panel.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/browser_input.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/browser_toolbar.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/options_menu.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/messages.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/trace.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/stream.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <!-- mic.js must come last: it uses sendMessage() and input from the scripts above -->
   <script src="{{ url_for('static', filename='mic.js') }}"></script>
 </body>
 </html>

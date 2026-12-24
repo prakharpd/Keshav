@@ -9,7 +9,7 @@ Only the last few exchanges are kept (see MAX_HISTORY_PAIRS) — a proper
 fix (per-user history, persisted to disk, etc.) is planned for later.
 """
 
-MAX_HISTORY_PAIRS = 2  # how many past user+assistant exchanges to remember
+MAX_HISTORY_PAIRS = 4  # how many past user+assistant exchanges to remember
 MAX_HISTORY_MESSAGES = MAX_HISTORY_PAIRS * 2
 
 _history = []
