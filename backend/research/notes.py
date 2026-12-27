@@ -14,7 +14,8 @@ PROMPT = ("Topic: {topic}\nQuestion: {question}\n\nText from one web page:\n{tex
           "answer the question. Keep exact numbers, names and dates. Use only this text. "
           "If nothing in it helps, write NONE.")
 ABOUT_THE_PAGE = re.compile(r"\b(not relevant|irrelevant|does not (mention|contain|provide|say)|the text|this text|"
-                            r"no (information|mention)|the page|the article|as (mentioned|stated|noted) in)\b", re.I)
+                            r"no (information|mention)|the page|the article|as (mentioned|stated|noted) in|"
+                            r"the author|this (book|volume)|originally published|legacy library)\b", re.I)
 SHARE = 0.5  # of a note's words that one sentence of the page must hold
 MOST_TEXT = 5000
 
@@ -31,13 +32,13 @@ def numbers(text):
 
 
 def on_the_page(fact, text):
-    """True when the page says what the note says."""
-    if not numbers(fact) <= numbers(text):
-        return False
-    wanted = set(tokens(fact))
+    """True when one place on the page says what the note says, with the same numbers.
+    "Kali Yuga began in 3102 BCE when he left" must not become "born in 3102 BCE"."""
+    wanted, needed = set(tokens(fact)), numbers(fact)
     sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
     pairs = [" ".join(pair) for pair in zip(sentences, sentences[1:] + [""])]  # a fact may span two sentences
-    return bool(wanted) and max(len(wanted & set(tokens(pair))) for pair in pairs) >= SHARE * len(wanted)
+    return bool(wanted) and any(needed <= numbers(pair) and len(wanted & set(tokens(pair))) >= SHARE * len(wanted)
+                                for pair in pairs)
 
 
 def take_notes(turn, topic, question, book, number):

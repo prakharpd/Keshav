@@ -61,12 +61,13 @@ def format_shop_reply(listings: list[dict], *, store: str = "") -> str:
     return "\n\n".join(blocks)
 
 
-def build_shop_reply(query: str, listings: list[dict], *, store: str = "") -> str:
+def build_shop_reply(query: str, listings: list[dict], *, store: str = "", order: str = "") -> str:
     rows = [item for item in listings or [] if item]
     if not rows:
         return _NO_LISTINGS
     if not store and rows:
         store = site_name_from_url(rows[0].get("url") or "")
     where = f" on {store}" if store else ""
-    header = f"Prices for **{query}**{where}:"
+    sorted_by = {"low": ", cheapest first", "high": ", most expensive first"}.get(order, "")
+    header = f"Prices for **{query}**{where}{sorted_by}:"
     return header + "\n\n" + format_shop_reply(rows, store=store)

@@ -12,8 +12,11 @@ from backend.agent.enough import more_to_do
 from backend.agent.fill import fill
 from backend.agent.gate import offered
 from backend.agent.obvious import obvious_choice
+from backend.agent.other_sites import other_sites
+from backend.agent.stopping import wait_for
 from backend.agent.writer import write_answer
 from backend.tools.base import Result
+from backend.tools.refused import failed
 from backend.web.text import host_of
 
 HUMAN_CHECK = ("{host} wants to check that you are human. I don't get past such checks. Please do it in the "
@@ -47,6 +50,9 @@ def steps(turn):
 
 def next_step(turn):
     """(tool, the model's choice), or None when it is time to answer."""
+    other = other_sites(turn)  # a site said no: other sites are tried, the model is not asked
+    if other:
+        return other
     tools = offered(turn)
     if [tool.name for tool in tools] == ["reply"]:
         return None
@@ -67,10 +73,11 @@ def public(args):
 def run_tool(turn, tool, args):
     yield events.tool_call(tool.name, public(args))
     try:
-        result = tool.run(args, turn)
+        result = wait_for(turn.stop, lambda: tool.run(args, turn))
     except Exception as problem:
-        traceback.print_exc()
-        result = Result(f"{tool.name} failed: {problem}", ok=False, reply=f"I could not do that: {problem}")
+        result = failed(tool, problem)
+        if not result.try_elsewhere:  # a site saying no is not a bug: no traceback
+            traceback.print_exc()
     yield events.tool_result(tool.name, result.text)
     if tool.browser and events.browser_frame():
         yield events.browser_frame()

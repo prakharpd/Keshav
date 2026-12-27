@@ -9,7 +9,7 @@ from urllib.parse import unquote
 
 ASIN = re.compile(r"/(?:dp|gp/product)/([A-Z0-9]{10})", re.I)
 JUNK_TITLE = re.compile(
-    r"\b(refurbished|refurbish|refab|renewed|primeos|android\s*(\d+|tablet|netbook)"
+    r"\b(refurbished|refurbish|refab|renewed|primeos|android\s*(\d+\s*)?(tablet|netbook|laptop)"
     r"|e-?book|e-?reader|netbook|mini\s+laptop)\b",
     re.I,
 )

@@ -34,11 +34,12 @@
 
   for (const card of document.querySelectorAll('[data-component-type="s-search-result"]')) {
     if (sponsored(card)) continue;
-    const titleEl = card.querySelector('h2 a span, h2 span, h2');
+    // Amazon puts the brand in one heading and the product name in the next
+    const name = [...card.querySelectorAll('h2')].map((h) => h.innerText.trim()).join(' ');
     const priceEl = card.querySelector('.a-price .a-offscreen, .a-price-whole');
     const linkEl = card.querySelector('h2 a, a[href*="/dp/"]');
     push(
-      titleEl && titleEl.innerText,
+      name,
       priceEl && priceEl.innerText,
       linkEl && linkEl.href
     );
@@ -55,11 +56,15 @@
   }
 
   // Flipkart class names drift. /p/ links + a rupee amount on the card do not.
+  // When the page has product cards, lists outside them are filler with old prices.
+  const hasCards = Boolean(document.querySelector('[data-id] a[href*="/p/"]'));
   for (const link of document.querySelectorAll('a[href*="/p/"]')) {
     const href = link.href || '';
     if (!/\/p\//.test(href)) continue;
-    let card = link;
-    for (let i = 0; i < 10 && card; i++) {
+    const own = link.closest('[data-id]');
+    if (hasCards && !own) continue;
+    let card = own || link;
+    for (let i = 0; !own && i < 10 && card; i++) {
       card = card.parentElement;
       if (card && /₹/.test(card.innerText || '')) break;
     }

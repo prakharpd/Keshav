@@ -15,8 +15,9 @@ from backend.tools.words import FILE, changes
 
 REPLY = Tool("reply", "just talk: greetings, thanks, opinions, writing text, explaining how something works, "
                       "questions about this chat", None)
-SMALL_TALK = re.compile(r"^\W*(hi|hii+|hello|hey|yo|thanks?( you| a lot)?|thx|ok(ay)?|cool|nice|great|good (morning|night|evening)|"
-                        r"lol|haha+|hmm+|bye|yes|no|yep|nope|sup)\W*$", re.IGNORECASE)
+FILLER = (r"(?:hi|hii+|hello|hey|yo|thanks?(?: you| a lot)?|thx|ok(?:ay)?|cool|nice|great|good (?:morning|night|evening)|"
+          r"lol|haha+|hmm+|bye|yes|no|yep|nope|sup)")
+SMALL_TALK = re.compile(rf"^\W*(?:{FILLER}\b\W*)+$", re.IGNORECASE)  # "hmm ok" too: nothing to look up
 SMALL_LIST = 7
 # safe to offer a large model even when no word points at them
 SAFE_FOR_LARGE = {"open_page", "read_file", "list_files", "weather", "calculate", "find_images", "shop_price"}

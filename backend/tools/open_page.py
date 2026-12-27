@@ -8,6 +8,7 @@ import re
 from backend.tools.base import Result
 from backend.tools.page_reading import evidence_from, links_now, stopped_by_check
 from backend.tools.places import PLACE, pointed_at
+from backend.tools.refused import refusal
 from backend.tools.words import LINK, words
 from backend.web.blocked import BOT_CHECK_ERROR, forget_block
 from backend.web.reader import read_url
@@ -72,7 +73,7 @@ def open_page(args, turn):
     if not page.ok and page.error == BOT_CHECK_ERROR:
         return stopped_by_check(url)
     if not page.ok:
-        return Result(page.error, ok=False, reply=f"I could not open {url}: {page.error}")
+        return refusal(url, page.error) or Result(page.error, ok=False, reply=f"I could not open {url}: {page.error}")
     return opened(turn, page)
 
 

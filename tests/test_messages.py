@@ -39,7 +39,7 @@ class TestCommands(Chat):
     def test_remembered_facts_reach_the_model(self):
         self.say("/remember I live in Pune")
         llm = FakeLLM(writes=["Hello!"])
-        self.say("hello", llm)
+        self.say("cool", llm)
         self.assertIn("I live in Pune", llm.seen[0][0]["content"])
 
     def test_lists_and_unknown_commands(self):
@@ -48,7 +48,7 @@ class TestCommands(Chat):
         self.assertIn("**Commands**", self.say("/what"))
 
     def test_new_and_retry(self):
-        self.say("hello", FakeLLM(writes=["One"]))
+        self.say("cool", FakeLLM(writes=["One"]))
         self.assertEqual(self.say("/retry", FakeLLM(writes=["Two"])), "Two")
         self.assertEqual([turn["reply"] for turn in assistant.session.turns], ["Two"])
         self.say("/new")

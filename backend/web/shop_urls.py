@@ -3,7 +3,10 @@
 
 from urllib.parse import quote_plus, urlparse
 
-from backend.web.shop_words import SHOP_BRANDS, product_query, wants_price_sort
+from backend.web.shop_words import SHOP_BRANDS, price_order, product_query
+
+FLIPKART_ORDER = {"low": "&sort=price_asc", "high": "&sort=price_desc"}
+AMAZON_ORDER = {"low": "&s=price-asc-rank", "high": "&s=price-desc-rank"}
 
 
 def site_name_from_url(url: str) -> str:
@@ -27,7 +30,7 @@ def _named_store_in_text(text: str) -> str | None:
     return None
 
 
-def shop_url(store: str, query: str, cheap: bool = False) -> str | None:
+def shop_url(store: str, query: str, order: str = "") -> str | None:
     """Search address for a named shop. `store` is a lowercase brand like 'flipkart'."""
     store = (store or "").lower().strip()
     store = next((name for name in SHOP_BRANDS if name in store), "")
@@ -35,9 +38,9 @@ def shop_url(store: str, query: str, cheap: bool = False) -> str | None:
         return None
     encoded = quote_plus(query)
     if store == "flipkart":
-        return "https://www.flipkart.com/search?q=" + encoded + ("&sort=price_asc" if cheap else "")
+        return "https://www.flipkart.com/search?q=" + encoded + FLIPKART_ORDER.get(order, "")
     if store == "amazon":
-        return "https://www.amazon.in/s?k=" + encoded + ("&s=price-asc-rank" if cheap else "")
+        return "https://www.amazon.in/s?k=" + encoded + AMAZON_ORDER.get(order, "")
     if store == "myntra":
         return "https://www.myntra.com/" + encoded.replace("+", "-")
     if store == "zomato":
@@ -57,7 +60,7 @@ def shop_search_url(user_text: str) -> str | None:
     store = _named_store_in_text(user_text)
     if not store:
         return None
-    return shop_url(store, product_query(user_text), wants_price_sort(user_text))
+    return shop_url(store, product_query(user_text), price_order(user_text))
 
 
 def is_shop_search_url(url: str) -> bool:

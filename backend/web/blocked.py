@@ -23,11 +23,15 @@ CHECK_WORDS = re.compile(
 )
 
 BOT_CHECK_ERROR = "The site asked to verify I am human (a bot check)."
+REFUSES = "refuses automated browsers"
+# what the browser says when a site cuts the connection on it. A dead network says something else.
+CUT_OFF = ("ERR_HTTP2_PROTOCOL_ERROR", "ERR_HTTP_RESPONSE_CODE_FAILURE", "ERR_CONNECTION_RESET",
+           "ERR_CONNECTION_CLOSED", "ERR_EMPTY_RESPONSE", "chrome-error://", REFUSES)
 REASONS = [
     ("bot check", "asked to verify I am human"),
     ("HTTP 403", "blocks automated readers (HTTP 403)"),
     ("HTTP 429", "is limiting how fast I can read (HTTP 429)"),
-]
+] + [(words, REFUSES) for words in CUT_OFF]
 
 blocked = {}  # host -> (time, reason)
 
@@ -57,7 +61,7 @@ def forget_block(host):
     blocked.pop(host, None)
 
 
-CHECK_ADVICE = "I do not try to get past such checks. To use that site, open it in the browser panel, tick the box yourself, and ask again."
+CHECK_ADVICE = "I do not try to get past such checks. If you need that site, open it in your own browser."
 
 
 def blocked_note(hosts):

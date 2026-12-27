@@ -4,6 +4,7 @@ prices) is shown as it is. Only reading and chatting go to the model.
 """
 
 from backend.agent import events
+from backend.agent.chat import chat_messages, is_short, short_answer
 from backend.agent.citations import NO_WORDS, cleaned, source_list
 from backend.agent.verify import check_answer
 from backend.llm.think import strip_think
@@ -12,9 +13,6 @@ from backend.web.text import clip
 CHARS_PER_TOKEN = 3
 OTHER_TEXT = 1500  # tokens for the instructions, the question and the chat before
 
-CHAT = ("You are Keshav, a helpful assistant on the user's computer. Today is {today}. Answer simply and briefly. "
-        "You used no tool for this message, so never say that you opened, saved, changed, searched or checked "
-        "anything. If you are not sure of a fact, say so. If the message is unclear, ask what they mean.{extra}")
 FROM_SOURCES = ("Today is {today}. Answer the user using ONLY the sources given. Give the direct answer first and "
                 "only what was asked: no extra history or dates. Put the source number like [1] after a fact. If the "
                 "sources do not contain the answer, say that plainly. Never fill gaps from memory. For news or a "
@@ -60,10 +58,8 @@ def write_answer(turn):
             text = cleaned(turn, check_answer(turn, messages, text, evidence)) or ask_again(turn, evidence)
         text += source_list(turn, text)
     elif not replies:
-        messages = [{"role": "system", "content": CHAT.format(today=turn.today, extra=turn.extra)}]
-        messages += turn.session.history(turn.limits.history_turns)
-        messages.append({"role": "user", "content": turn.message})
-        text = yield from streamed(turn, messages)
+        messages = chat_messages(turn)
+        text = short_answer(turn, messages) if is_short(turn.message) else (yield from streamed(turn, messages))
     full = "\n\n".join(part for part in (text, replies) if part).strip() or "I have nothing to add."
     yield events.answer(full)
     remember_turn(turn, full)

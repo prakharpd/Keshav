@@ -13,6 +13,18 @@ from collections import Counter
 from backend.web.text import tokens
 
 
+# words that say what is wanted about a subject, or how it is addressed, but are not the subject
+NOT_THE_SUBJECT = set(tokens("history story biography life facts information details overview introduction "
+                             "meaning summary analysis research report guide explained complete full "
+                             "bhagwan bhagavan lord shri shree sri mr mrs dr sir"))
+
+
+def subject_of(topic):
+    """"History of Bhagwan Krishna" -> "Krishna". A page about Krishna rarely says "Bhagwan"."""
+    words = [word for word in topic.split() if not set(tokens(word)) <= NOT_THE_SUBJECT]
+    return " ".join(words) or topic
+
+
 def name_words(topic):
     """Words written with a capital letter, when there are two or more ("Attack", "Titan").
     One capital word may only start the sentence, so it is not a name."""

@@ -9,46 +9,27 @@ import re
 from backend import config
 from backend.agent import events
 from backend.research.book import Book
-from backend.research.check import find_conflicts, merge_facts
-from backend.research.gaps import unanswered, weak_questions
-from backend.research.gather import gather, gather_papers
-from backend.research.notes import take_notes
+from backend.research.gather import SITES_WANTED, gather, gather_papers
 from backend.research.plan import make_questions, short_topic
 from backend.research.report import assemble
+from backend.research.study import second_look
 from backend.web.blocked import blocked_note
 
 FOLDER = config.SUPPORT_DIR / "research"
-MOST_WEAK = 2  # questions that get a second search
-
-
-def study(turn, topic, question, numbers, book, notes):
-    for number in numbers:
-        if turn.stop.is_set():
-            return
-        yield events.thought(f"Taking notes from page {number}: {book.sources[number - 1].title[:60]}")
-        notes.extend(take_notes(turn, topic, question, book, number))
 
 
 def research(turn):
     topic = short_topic(turn, turn.message)
-    book, tried, notes, sites = Book(), set(), [], {}
+    book, notes, asked = Book(), [], set()
     yield events.thought("Step 1 of 4, plan: questions from several sides, including criticism.")
     questions = make_questions(turn, topic, turn.message)
     yield events.thought("Questions: " + " | ".join(questions))
-    yield events.thought("Step 2 of 4, gather and note: pages from different sites.")
-    for place, question in enumerate(questions):
-        if turn.stop.is_set():
-            break
-        numbers = yield from gather(turn, topic, question, book, tried, sites)
-        if place == 1:
-            numbers += gather_papers(topic, book)
-        yield from study(turn, topic, question, numbers, book, notes)
-    yield events.thought("Step 3 of 4, check: is each question backed by two independent sites?")
-    for question in weak_questions(questions, notes, book)[:MOST_WEAK]:
-        if turn.stop.is_set():
-            break
-        numbers = yield from gather(turn, topic, question, book, tried, sites)
-        yield from study(turn, topic, question, numbers, book, notes)
+    yield events.thought(f"Step 2 of 4, browse and take notes: until {SITES_WANTED} different websites gave facts.")
+    yield from gather(turn, topic, questions, book, notes, asked)
+    if not turn.stop.is_set():
+        gather_papers(turn, topic, questions, book, notes, asked)
+        yield events.thought(f"Step 3 of 4, check: {len(notes)} facts from {len(book)} pages.")
+        yield from second_look(turn, topic, questions, book, notes, asked)
     if turn.stop.is_set():
         yield from finish(turn, "Stopped.", book)
         return
@@ -56,8 +37,7 @@ def research(turn):
         yield from finish(turn, "I could not collect facts on this topic. " + blocked_note(book.blocked), book)
         return
     yield events.thought(f"Step 4 of 4, write: {len(notes)} facts from {len(book)} pages.")
-    report = assemble(turn, topic, book, questions, merge_facts(notes, book, topic),
-                      find_conflicts(notes, book, topic), unanswered(questions, notes))
+    report = assemble(turn, topic, book, questions, notes, SITES_WANTED)
     yield from finish(turn, report, book, save(topic, report))
 
 

@@ -29,9 +29,9 @@ class Limits:
 
 
 TIERS = {
-    "small": Limits("small", 8192, 700, 5000, 3, 4, 4, 3),
-    "medium": Limits("medium", 8192, 1200, 9000, 4, 6, 6, 4),
-    "large": Limits("large", 16384, 3000, 30000, 5, 12, 10, 5),
+    "small": Limits("small", 8192, 700, 5000, 3, 4, 4, 5),
+    "medium": Limits("medium", 8192, 1200, 9000, 4, 6, 6, 5),
+    "large": Limits("large", 16384, 3000, 30000, 5, 12, 10, 6),
 }
 
 

@@ -98,6 +98,8 @@ def read_url(url: str, *, use_browser: bool = True, timeout_s: int = 15) -> Page
     if BOT_CHECK_ERROR in (first_error, page.error):
         page.error = BOT_CHECK_ERROR  # the most useful thing to say
     page.error = page.error or first_error
+    if not block_reason(page.error) and block_reason(first_error):
+        page.error = first_error  # the browser was refused and plain HTTP failed in another way
     reason = block_reason(page.error)
     if reason:
         remember_block(host_of(url), reason)

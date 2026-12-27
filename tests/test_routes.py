@@ -49,7 +49,7 @@ class TestPage(Web):
 class TestChat(Web):
     def test_an_answer_comes_as_events_and_ends_with_done(self):
         self.model(writes=["Hi there!"])
-        events = self.events(message="hello")
+        events = self.events(message="cool")
         self.assertEqual((events[-2]["text"], events[-1]["type"]), ("Hi there!", "done"))
 
     def test_nothing_or_nonsense_is_refused(self):
@@ -62,9 +62,9 @@ class TestChat(Web):
 
     def test_a_model_problem_is_shown_and_the_next_message_works(self):
         with patch.object(assistant, "get_llm", side_effect=LLMError("Cannot reach ollama. Is it running?")):
-            self.assertEqual(self.events(message="hello")[0], {"type": "error", "text": "Cannot reach ollama. Is it running?"})
+            self.assertEqual(self.events(message="cool")[0], {"type": "error", "text": "Cannot reach ollama. Is it running?"})
         self.model(writes=["Back again."])
-        self.assertEqual(self.events(message="hello")[-2]["text"], "Back again.")
+        self.assertEqual(self.events(message="cool")[-2]["text"], "Back again.")
 
     def test_approving_a_step_does_it(self):
         path = config.WORKSPACE / "route.txt"

@@ -7,6 +7,7 @@ from backend.agent import commands, events, loop, memory, skills
 from backend.agent.language import ANSWER_IN, in_english, is_foreign
 from backend.agent.quick import quick_reply
 from backend.agent.session import Session
+from backend.agent.stopping import StoppableModel, Stopped, wait_for
 from backend.agent.turn import Turn
 from backend.llm import LLMError, get_llm
 from backend.research.run import research
@@ -17,6 +18,7 @@ stop_flag = threading.Event()
 
 def new_turn(message):
     turn = Turn(message, session, get_llm(), stop_flag)
+    turn.llm = StoppableModel(turn.llm, turn)
     turn.extra = memory.as_notes() + skills.notes_for(message)
     return turn
 
@@ -49,7 +51,7 @@ def answer_message(message, mode):
         return
     said = message
     if is_foreign(message):
-        message = in_english(get_llm(), message)
+        message = wait_for(stop_flag, lambda: in_english(get_llm(), said))
         yield events.thought(f"In English: {message}")
     turn = new_turn(message)
     if message != said and turn.limits.tier != "small":  # small models write other languages badly
@@ -62,6 +64,8 @@ def answer_message(message, mode):
 def safely(work):
     try:
         yield from work
+    except Stopped:
+        yield events.answer("Stopped.")
     except LLMError as problem:
         yield events.error(str(problem))
     except Exception as problem:
@@ -71,7 +75,8 @@ def safely(work):
 
 
 def handle(message, mode=""):
-    stop_flag.clear()
+    global stop_flag
+    stop_flag = threading.Event()  # a new one each time, so work left behind by Stop stays stopped
     return safely(answer_message(message, mode))
 
 

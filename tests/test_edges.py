@@ -14,7 +14,7 @@ from backend.agent.writer import evidence_of
 from backend.tools.base import Result
 from backend.tools.file_changes import edit_file, write_file
 from backend.tools.lines import nth_line
-from backend.tools.shop import closest, matches
+from backend.web.shop_pick import closest, matches
 from backend.web.engine_other import from_ddgs
 from backend.web.news_query import news_topic
 from tests.fake_llm import FakeLLM, make_turn

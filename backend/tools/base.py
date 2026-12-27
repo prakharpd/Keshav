@@ -11,6 +11,7 @@ class Result:
     listed: list = field(default_factory=list)  # (title, link) shown, for "open the first one"
     ok: bool = True
     blocked_url: str = ""  # a page that needs the person to pass a human check
+    try_elsewhere: str = ""  # a site that gave nothing to read (its name): other sites are tried
     files: list = field(default_factory=list)  # files read or changed
     undo: list = field(default_factory=list)  # (file, its old text or None)
 

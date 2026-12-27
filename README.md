@@ -44,7 +44,7 @@ flowchart LR
 | `price of iphone 16 on amazon` | Reads live prices from the shop |
 | `search the weather in Delhi and save it to delhi.txt` | Gets the forecast, then writes the file |
 | `show me 2 pictures of red pandas` | Finds and shows them |
-| `/research solid state batteries` | Reads many sites and writes a report with sources |
+| `/research solid state batteries` | Reads 10 websites and writes a report with sources |
 
 You can also write in Hindi, Hinglish, Spanish, French or German.
 
@@ -129,10 +129,11 @@ Run the tests with `python -m unittest discover -s tests -t .`
 ## Good to know
 
 - **Speed:** on a GTX 1650 laptop, a web question takes about 15 to 45 seconds with a small model.
-  Research takes about 2 minutes.
+  Research reads 10 websites, so it takes about 10 minutes.
 - **Mistakes:** small models can still misread a page, so check the sources for anything important.
-- **Bot checks:** Keshav does not solve "Verify you are human" pages. It uses another site or waits
-  for you to tick the box. The browser does still load `playwright-stealth`, which makes it look
-  less automated.
+- **Blocked sites:** some sites, such as Zomato, cut the connection on automated browsers. Keshav
+  says so in one line and looks for the answer on other sites. It does not solve "Verify you are
+  human" pages: it waits for you to tick the box. The browser does still load `playwright-stealth`,
+  which makes it look less automated.
 - **Tested so far:** real chats ran on local models from 0.6B to 8B. Cloud providers are tested
   against a fake server only, not the live services.

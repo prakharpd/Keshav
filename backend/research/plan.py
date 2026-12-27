@@ -9,8 +9,9 @@ from backend.web.text import clean_ws, clip, tokens
 
 SHORT_ENOUGH = 6  # words
 ORDER_WORDS = {"analyze", "analyse", "explain", "describe", "research", "namely", "please", "detail", "detailed", "deeply"}
-ANGLES = ("what or who it is, in plain words", "the key facts and numbers as of this year",
-          "the latest developments", "how it compares with the alternatives")
+ANGLES = ("what or who it is, in plain words", "its story or how it works, step by step",
+          "the key facts, names and numbers", "what experts, historians or studies say about it",
+          "why it matters today")
 TOPIC_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["topic"],
                 "properties": {"topic": {"type": "string"}}}
 TOPIC_PROMPT = ("Below is a request. Write the subject of the request in 2 to 6 words, using only the request's "
@@ -57,7 +58,7 @@ def make_questions(turn, topic, request):
     questions = [clean_ws(q) for q in found if isinstance(q, str) and len(q) > 8][:count]
     if not questions:
         questions = [f"What is {topic}?", f"What are the key facts about {topic}?"][:count]
-    return questions + [f"What are the main criticisms, risks or disagreements about {topic}?"]
+    return questions + [f"What are the main criticisms or disagreements about {topic}?"]
 
 
 def search_words(question, topic):

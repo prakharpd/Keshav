@@ -7,8 +7,10 @@ confidence marks, disagreements, gaps and the source list.
 import re
 
 from backend.research.bullets import add_badges, rank_bullets
+from backend.research.check import find_conflicts, merge_facts, repeats
+from backend.research.gaps import OTHER, listed_under, unanswered
 from backend.web.sources import kind_of, site_key
-from backend.web.text import clip
+from backend.web.text import clip, tokens
 
 PROMPT = """\
 Write a short research report on: {topic}
@@ -25,6 +27,8 @@ Questions that were asked:
 
 Notes (the facts backed by the most independent sites come first):
 {notes}"""
+MOST_PER_QUESTION = 15
+SUMMARY_FACTS = 4
 KINDS = {"official": "official or academic", "reference": "reference", "news": "news",
          "web": "general web", "weak": "low reliability"}
 
@@ -44,25 +48,61 @@ def disagreements(conflicts):
     return "## Where sources disagree\n" + "\n".join(lines)
 
 
-def source_lines(text, book):
-    cited = sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", text) if 0 < int(n) <= len(book)})
+def source_lines(book):
+    """Every website that was read: each one gave at least one fact."""
     lines = []
-    for number in cited or range(1, len(book) + 1):
-        source = book.sources[number - 1]
+    for number, source in enumerate(book.sources, 1):
         lines.append(f"- [{number}] [{clip(source.title or source.url, 80)}]({source.url}) ({KINDS[kind_of(source.url)]})")
     return "**Sources**\n" + "\n".join(lines)
 
 
-def assemble(turn, topic, book, questions, groups, conflicts, missing):
-    text = write_findings(turn, topic, questions, groups)
+def overview(topic, book, questions, notes, shown):
+    """The summary for a small model, which adds things that are on no page: the facts about
+    "what it is" that the most sites agree on, word for word."""
+    first = [note for note in notes if note.question == questions[0]] or notes
+    sentences = []
+    for cites, fact, _sites in merge_facts(first, book, topic)[:SUMMARY_FACTS]:
+        shown.add(fact.lower())
+        sentences.append(f"{fact.rstrip('.')} " + "".join(f"[{number}]" for number in cites) + ".")
+    return "## Bottom line\n" + " ".join(sentences)
+
+
+def details(topic, book, questions, notes, shown):
+    """Every checked fact under its question. Code writes this, so nothing is added or lost."""
+    ignore, asked_by, parts = set(tokens(topic)), listed_under(questions, notes), []
+    groups = merge_facts(notes, book, topic)  # all pages together, so a fact gets every source
+    for question in [*questions[:-1], OTHER, questions[-1]]:
+        lines = []
+        for cites, fact, _sites in groups:
+            if asked_by[fact] != question or len(lines) == MOST_PER_QUESTION or repeats(fact, shown, ignore):
+                continue
+            shown.add(fact.lower())
+            lines.append(f"- {fact} " + "".join(f"[{number}]" for number in cites))
+        if lines:
+            parts.append(f"### {question}\n" + "\n".join(lines))
+    return add_badges("## In detail\n" + "\n\n".join(parts), book) if parts else ""
+
+
+def assemble(turn, topic, book, questions, notes, wanted):
+    groups = merge_facts(notes, book, topic)
+    conflicts, missing = find_conflicts(notes, book, topic), unanswered(questions, notes)
+    shown = set()
+    if turn.limits.tier == "small":
+        text = overview(topic, book, questions, notes, shown)
+    else:
+        text = write_findings(turn, topic, questions, groups)
     text = re.sub(r"\s?\[(\d{1,2})\]", lambda m: m.group(0) if 0 < int(m.group(1)) <= len(book) else "", text)
     text = add_badges(rank_bullets(text, book, 3 * turn.limits.questions), book)
     backed = sum(1 for _cites, _fact, sites in groups if sites >= 2)
-    method = (f"**How this was researched:** {len(questions)} questions (the last one looks for criticism), "
-              f"{len(book)} pages from {len({site_key(s.url) for s in book.sources})} independent sites, "
+    sites = len({site_key(s.url) for s in book.sources})
+    short = f"Only {sites} of {wanted} websites could be read. " if sites < wanted else ""
+    method = (f"**How this was researched:** {short}{len(questions)} questions (the last one looks for criticism), "
+              f"{len(book)} pages from {sites} independent sites, "
               f"{len(groups)} facts, {backed} of them backed by two or more sites. "
               "✔ means independent sites agree, ⚠ means one source only.")
     against = disagreements(conflicts)
     gaps = "## Not found\nNo usable facts for:\n" + "\n".join(f"- {q}" for q in missing) if missing else ""
-    parts = [f"# {topic[:1].upper() + topic[1:]}", text, against, gaps, source_lines(text + against, book), method]
+    detail = details(topic, book, questions, notes, shown)
+    parts = [f"# {topic[:1].upper() + topic[1:]}", text, detail, against, gaps,
+             source_lines(book), method]
     return "\n\n".join(part for part in parts if part)

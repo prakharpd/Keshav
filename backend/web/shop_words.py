@@ -19,7 +19,9 @@ SHOP_BRANDS = {
 
 _SHOP_FILLER = re.compile(
     r"\b("
-    r"find\s+me|find|show\s+me|get\s+me|search\s+for|look\s+up|"
+    r"find\s+me|find|show\s+me|get\s+me|tell\s+me|tell|give\s+me|search\s+for|look\s+up|"
+    r"most\s+expensive|least\s+expensive|less\s+expensive|most\s+affordable|affordable|expensive|"
+    r"costliest|priciest|highest\s+priced?|"
     r"what\s+is\s+the|what\s+is|what's\s+the|whats|"
     r"which|where|can\s+you|could\s+you|"
     r"buy|cheapest|cheap|best|lowest\s+price|"
@@ -33,17 +35,23 @@ _SHOP_FILLER = re.compile(
     re.IGNORECASE,
 )
 
-_PRICE_SORT_RE = re.compile(
-    r"\b(cheapest|cheap|lowest\s+price|lowest|price\s+low\s+to\s+high|sort\s+by\s+price)\b",
-    re.IGNORECASE,
-)
+_LOW_FIRST = re.compile(r"\b(cheapest|cheap|lowest|least\s+expensive|less\s+expensive|most\s+affordable|"
+                        r"affordable|low\s+to\s+high|sort\s+by\s+price)\b", re.IGNORECASE)
+_HIGH_FIRST = re.compile(r"\b(expensive|costliest|priciest|highest\s+priced?|high\s+to\s+low)\b", re.IGNORECASE)
+
+# names often typed in two words, which shops write as one: "I phone", "Mac Book"
+_SPLIT_NAME = re.compile(r"\b(i(?=[\s-]+(?:phone|pad|mac)\b)|mac(?=[\s-]+book\b)|air(?=[\s-]+pods\b)|"
+                         r"one(?=[\s-]+plus\b)|play(?=[\s-]+station\b))[\s-]+", re.IGNORECASE)
 
 
 def product_query(user_text: str) -> str:
     query = _SHOP_FILLER.sub(" ", user_text or "")
-    query = re.sub(r"\s+", " ", query).strip(" .,:;!?")
+    query = _SPLIT_NAME.sub(lambda match: match.group(1).lower(), re.sub(r"\s+", " ", query)).strip(" .,:;!?")
     return (query or (user_text or "laptop").strip())[:80]
 
 
-def wants_price_sort(user_text: str) -> bool:
-    return bool(_PRICE_SORT_RE.search(user_text or ""))
+def price_order(user_text: str) -> str:
+    """"low" for cheapest first, "high" for most expensive first, "" when no order is asked."""
+    if _LOW_FIRST.search(user_text or ""):
+        return "low"
+    return "high" if _HIGH_FIRST.search(user_text or "") else ""

@@ -1,14 +1,14 @@
 import unittest
 
 from backend.web.shop_urls import shop_search_url
-from backend.web.shop_words import product_query, wants_price_sort
+from backend.web.shop_words import price_order, product_query
 
 
 class TestShopUrl(unittest.TestCase):
     def test_cheapest_amazon_sorts_by_price(self):
         text = "find me cheapest gaming laptop from amazon"
         self.assertEqual(product_query(text).lower(), "gaming laptop")
-        self.assertTrue(wants_price_sort(text))
+        self.assertEqual(price_order(text), "low")
         url = shop_search_url(text)
         self.assertIn("amazon.in/s", url)
         self.assertIn("gaming", url.lower())
